@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.pytest_cache/
+.ruff_cache/
+# raw data and caches never go in git
+data/raw/
+data/cache/
+data/real_traffic/
+
+# nothing under data/ is committed: raw data, caches, splits (pinned by hash), real traffic
+data/
+
+# local only: personal project instructions and third-party reference copies
+CLAUDE.md
+docs/

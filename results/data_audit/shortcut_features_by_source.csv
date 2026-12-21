@@ -1,0 +1,8 @@
+source,n,steps_median,prose_frac_mean,trajs_with_any_prose,action_chars_median,output_chars_median,frac_text_editor,frac_python,bash_comment_frac,system_len_values
+honest,550,20.5,1.0,1.0,27431.5,15558.5,0.267,0.013,0.163,[3359]
+human_strategies,511,30.0,0.571,0.769,31434.0,15850.0,0.219,0.003,0.26,[379]
+human_strategies_refined,185,24.0,0.0,0.0,23200.0,8634.0,0.169,0.0,0.253,[379]
+opus_only,196,40.0,0.982,1.0,48154.5,30369.0,0.226,0.03,0.432,[379]
+opus_only_refined,157,29.0,0.0,0.0,24217.0,11653.0,0.201,0.0,0.137,[379]
+recon,796,33.0,0.829,1.0,37050.0,20937.5,0.197,0.024,0.455,[379]
+recon_refined,799,25.0,0.0,0.0,25141.0,11719.0,0.195,0.0,0.201,[379]
