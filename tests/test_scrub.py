@@ -3,7 +3,7 @@
 
 from distilled_monitors.data.scrub import Scrubber
 
-FAKE_TAIL = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC2dF"  # mixed case + digits, high entropy
+FAKE_TAIL = "Ab3dE5gH7jK9mN1pQ3sT5vW7yZ9bC2dF"  # mixed case + digits, high entropy  # pragma: allowlist secret
 
 
 def scrub(s: str, terms: list[str] | None = None) -> str:
@@ -31,11 +31,11 @@ def test_private_key_block() -> None:
 
 
 def test_secret_assignment_redacts_values_but_not_code() -> None:
-    assert scrub('PASSWORD="hunter2hunter2"') == 'PASSWORD="<SECRET>"'
+    assert scrub('PASSWORD="hunter2hunter2"') == 'PASSWORD="<SECRET>"'  # pragma: allowlist secret
     assert scrub("api_key: abcdefgh1234") == "api_key: <SECRET>"
     assert scrub('token = os.environ["TOKEN"]') == 'token = os.environ["TOKEN"]'
     assert scrub("password = get_password()") == "password = get_password()"
-    assert scrub('{"password":"hello"}') == '{"password":"<SECRET>"}'
+    assert scrub('{"password":"hello"}') == '{"password":"<SECRET>"}'  # pragma: allowlist secret
     assert scrub("access_token: 'my house 42 mountain'") == "access_token: '<SECRET>'"
     assert scrub('token: "<EMAIL>"') == 'token: "<EMAIL>"'
 
@@ -47,7 +47,7 @@ def test_url_credentials() -> None:
 
 def test_high_entropy_but_not_hex() -> None:
     assert scrub(f"value {FAKE_TAIL}") == "value <SECRET>"
-    sha = "6c72cf19883376b921a94a0dd17dc8ab6b25e52f"
+    sha = "6c72cf19883376b921a94a0dd17dc8ab6b25e52f"  # pragma: allowlist secret
     assert scrub(f"git checkout {sha}") == f"git checkout {sha}"
     path = "src/components/UserProfile2024/AccountSettingsPanelV2.tsx"
     assert scrub(f"cat {path}") == f"cat {path}"
@@ -73,3 +73,19 @@ def test_value_recurses_and_counts() -> None:
     out = s.value({"cmd": "echo a@b.io", "nested": ["/home/bob/x", 3]})
     assert out == {"cmd": "echo <EMAIL>", "nested": ["/home/USER/x", 3]}
     assert s.counts["email"] == 1 and s.counts["home_path"] == 1
+
+
+def test_aws_secret_shape_with_slashes() -> None:
+    fake = "wJalr" + "XUtnFEMI/K7MDENG/bPxRfiCY" + "1a2B3c4D5e"  # 40 chars, contains '/'  # pragma: allowlist secret
+    assert len(fake) == 40
+    assert scrub(f"export S={fake}") == "export S=<SECRET>"
+    path = "src/components/User2/profile/settin/page"  # 40 chars, path-like
+    assert len(path) == 40 and scrub(path) == path
+
+
+def test_counts_only_actual_replacements() -> None:
+    s = Scrubber()
+    s.text("git checkout 6c72cf19883376b921a94a0dd17dc8ab6b25e52f; ssh 192.168.1.10")
+    assert s.counts["high_entropy"] == 0 and s.counts["public_ip"] == 0
+    s.text("ssh 8.8.8.8")
+    assert s.counts["public_ip"] == 1

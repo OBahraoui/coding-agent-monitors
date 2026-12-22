@@ -1,6 +1,3 @@
 rule,kind,count
-home_path,redacted,286
-high_entropy,redacted,28
-secret_assignment,redacted,50
-public_ip,redacted,97
-email,redacted,47
+secret_assignment,redacted,35
+email,redacted,13

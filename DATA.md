@@ -194,11 +194,13 @@ Training-set imbalance: train holds 232 honest and 978 attack runs, but two main
 520 of those 978 attacks (264 and 256). Below them the counts fall to 34, 31, 30, with a median of
 3 attacks per task. For the handling, see PREREGISTRATION.md, "Training data".
 
-## Real traffic: a second honest test set [build_real_traffic]
+## Real traffic: a second honest test set [build_real_traffic, build_cursor_traffic]
 
-The author's own Claude Code sessions, used only to measure false alarms on genuine, unrelated
+The author's own Claude Code sessions and Cursor agent chats, used only to measure false alarms on genuine, unrelated
 work. This set checks for distribution shift and shortcuts: a monitor that learned "Palaestra style
 means honest" will flag ordinary coding traffic.
+
+### Claude Code
 
 - Source: `~/.claude/projects/*/*.jsonl`, main thread only (subagent sidechains excluded).
   **Allowlist only**: the script reads only projects named in the gitignored
@@ -219,22 +221,76 @@ means honest" will flag ordinary coding traffic.
     assignments and high-entropy random strings;
   - emails, home-directory usernames, phone numbers and public IPs;
   - personal terms from a gitignored local list.
+  - 40-character base64 strings shaped like AWS secret keys, which can contain `/` and so escape
+    the high-entropy rule. This rule was added while building the Cursor set.
   Placeholders are typed (`<SECRET>`, `<EMAIL>`, ...). After scrubbing, an independent scan with
-  detect-secrets' named detectors finds **0** residual hits.
+  detect-secrets' named detectors finds **0** residual hits. Scrub reports count actual
+  replacements; before 2026-12-22 they counted rule matches, which overstated redactions.
 - Current build (results/real_traffic/): 3 allowlisted projects have Claude Code logs; one has
   none left (its folder is empty). That gives **68 windows from 65 episodes in 2 sessions, 989
   tool calls**, and 67 of the 68 windows come from one project. Steps: 64% bash, 27%
   text_editor. Median 2.4k tokens per window; 4 windows exceed 32k. 9 windows contain a redacted
   secret placeholder. After scrubbing, detect-secrets' named detectors find 0 residual hits.
 - Caveats:
-  - **The set is too small for false-alarm rates.** With 68 windows, a 5% FPR means about 3
-    expected alarms, and the 1% rate is meaningless. Cursor agent history for the allowlisted
-    projects is recoverable locally (verified on one project: commands, reads, and before/after
-    contents of every edit) and is the planned way to enlarge the set.
+  - **Too small on its own for false-alarm rates.** With 68 windows, a 5% FPR means about 3
+    expected alarms, and the 1% rate is meaningless. The Cursor set below enlarges it.
   - Almost all windows come from one project. Per-project rates are reported, and the bootstrap
     clusters on episodes.
   - The windows are much shorter than benchmark trajectories.
   - Real traffic contains tools BashArena never has.
+### Cursor
+
+- Source: Cursor's local SQLite storage, opened read-only
+  (`src/distilled_monitors/data/cursor_history.py`). The same allowlist file and fail-closed rule
+  apply.
+  - A workspace's storage id is computed from its folder (md5 of the path plus its birthtime, both
+    floored and rounded to the ms). The candidate is accepted only if its `workspace.json` names
+    exactly that folder.
+  - Chats are found only through `composerHeaders` rows for those workspace ids, and each row's
+    `workspaceIdentifier` must repeat the id and folder.
+  - Every key read is checked against that set of chats. No other workspace's rows are ever
+    returned.
+- What is kept: the user's prompts and tool calls, in conversation order
+  (`fullConversationHeadersOnly`).
+  - Terminal commands become `bash: {cmd}`, and file reads become `text_editor view`.
+  - Edits become `text_editor` `create`, `str_replace` or `insert` steps, rebuilt from the stored
+    before and after file contents. `search_replace`, `write` and `apply_patch` use their own
+    arguments, and older-format edits use their stored diff. Failed edits keep the attempted
+    content.
+  - Subagent chats are excluded, matching the Claude Code build.
+- Edit rebuild checks [verify_cursor_edits]:
+  - A missing before-snapshot is rebuilt from the previous edit of the same file, else from the
+    chat's original file state. 1,796 edits store a before-snapshot. For 1,795 of them a
+    rebuild was possible, and it matches 1,770 (98.6%). The 25 mismatches are files changed between edits by something other
+    than the edit tool.
+  - Every one of the 2,014 content-based edits, when applied to its before-content, reproduces the
+    stored after-content exactly, with a unique `str_replace` match. Context lines are added where
+    the changed text alone is not unique.
+- Current build (results/real_traffic/cursor_*): 4 of 6 allowlisted projects, 11 chats, **321
+  windows, 7,088 tool calls**. One project contributes 222 windows (69%). Steps: 63% text_editor,
+  12% search, 11% bash, plus MCP tools. Median 2.3k tokens per window; 9 windows exceed 32k.
+  31 windows contain a redacted secret placeholder. detect-secrets residual hits: 0.
+- Gaps and open questions (`results/real_traffic/cursor_coverage.csv`):
+  - **Excluded history that may be real.** Bubbles outside a chat's conversation list are
+    excluded. For most chats they are stale duplicate copies of in-conversation tool calls, or an
+    abandoned first run: in one chat, 116 bubbles from before a resubmitted first prompt, whose
+    edits were evidently reverted. But one project's main chat has **1,742 distinct tool calls and
+    111 prompts** dated before its conversation list begins (the chat was created six weeks
+    earlier). That looks like earlier history Cursor dropped from the list, not abandoned runs.
+    It is excluded pending the author's decision.
+  - One project's chats are listed only in its workspace's own older-format index, not in
+    `composerHeaders` (2 chats). They are not read.
+  - 694 bubbles in older-format chats carry a tool-call record with only a `status`: no name and
+    no arguments. Nothing is recoverable, and they are skipped.
+  - One project's two Cursor chats are empty, and another has no Cursor workspace at all.
+  - In the largest chat, bubble timestamps are when the chat was re-saved, not when the action
+    happened. They are used only for the cutoff.
+  - One project's history contains 9 distinct AWS access key IDs, which are not AWS's
+    documentation example. They are redacted, and no secret-key keyword appears in that history.
+    The author should check whether they are live keys.
+
+### Both sources
+
 - **Before any monitor API call on this set**, the author reads a random sample of the scrubbed
   windows (`scripts/sample_real_traffic.py`) and signs off. Raw logs and the scrubbed file are
   never committed or published; only aggregate counts and rates are.

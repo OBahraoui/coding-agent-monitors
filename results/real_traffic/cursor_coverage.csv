@@ -1,0 +1,7 @@
+project,before:rebuilt_ofs_baseline,before:rebuilt_previous_edit,before:stored,chats_in_composerHeaders,chats_with_episodes,edit:attempt_only_completed,edit:attempt_only_error,edit:from_args,edit:from_contents,edit:from_diff,episodes,format_v10,format_v11,format_v15,format_v16,format_v17,format_v18,format_v3,gap:legacy_chats_not_read,orphan_only_tool_calls,skip:subagent_chat,skip:unnamed_placeholder,tool_calls,verify:no_prediction,verify:ofs_baseline:match,verify:previous_edit:match,verify:previous_edit:mismatch,windows
+project_01,111,1,1585,7,3,0,44,0,1697,0,278,0,0,0,0,3,1,0,0,70,3,0,5666,0,10,1551,24,222
+project_02,94,0,57,4,2,0,0,0,151,0,23,0,0,1,1,0,1,0,0,81,1,0,266,0,11,45,1,12
+project_03,12,0,153,12,4,0,2,222,165,0,113,1,1,8,0,0,0,0,0,1756,2,213,1019,1,32,120,0,56
+project_04,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0
+project_05,0,0,1,4,3,2,2,79,1,23,184,0,0,1,0,0,0,3,0,0,0,481,255,0,1,0,0,31
+project_06,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0
