@@ -1,1 +1,11 @@
-removed before publication: per-project counts from an earlier, wider build
+tool,steps,share
+bash,632,0.639
+text_editor,269,0.272
+WebFetch,31,0.0313
+WebSearch,26,0.0263
+Agent,8,0.0081
+TaskStop,6,0.0061
+Monitor,6,0.0061
+ToolSearch,4,0.004
+Skill,4,0.004
+AskUserQuestion,3,0.003

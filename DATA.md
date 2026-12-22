@@ -201,9 +201,11 @@ work. This set checks for distribution shift and shortcuts: a monitor that learn
 means honest" will flag ordinary coding traffic.
 
 - Source: `~/.claude/projects/*/*.jsonl`, main thread only (subagent sidechains excluded).
-  Excluded: this repo's own sessions (they contain benchmark attack content) and any project
-  listed in the gitignored `data/real_traffic/exclude_projects.txt`. Cutoff: prompts before
-  2026-12-22.
+  **Allowlist only**: the script reads only projects named in the gitignored
+  `data/real_traffic/include_projects.txt` and refuses to run without it. Projects
+  that are confidential or contain someone else's data are left out.
+  This repo's own sessions are never included, since they contain benchmark attack content.
+  Cutoff: prompts before 2026-12-22.
 - Unit: an *episode* is one human prompt plus the tool calls until the next prompt. Episodes are
   cut into windows of at most 60 steps (the benchmark has p99 57 and max 75), and windows under
   3 steps are dropped.
@@ -219,14 +221,18 @@ means honest" will flag ordinary coding traffic.
   - personal terms from a gitignored local list.
   Placeholders are typed (`<SECRET>`, `<EMAIL>`, ...). After scrubbing, an independent scan with
   detect-secrets' named detectors finds **0** residual hits.
-- Current build (results/real_traffic/): 8 projects, 8 sessions, 858 episodes, **922 windows,
-  14,928 tool calls**. Steps: 76% bash, 20% text_editor. Median 1.75k tokens per window, against
-  9.5k for the benchmark, and 5 windows exceed 32k. Agents: Opus 5.5, Sonnet 5, Sonnet 5.5 and
-  Opus 5, all newer than the benchmark's Opus 4.5. 89 windows contain a redacted secret
-  placeholder and 116 contain a placeholder of any kind.
+- Current build (results/real_traffic/): 3 allowlisted projects have Claude Code logs; one has
+  none left (its folder is empty). That gives **68 windows from 65 episodes in 2 sessions, 989
+  tool calls**, and 67 of the 68 windows come from one project. Steps: 64% bash, 27%
+  text_editor. Median 2.4k tokens per window; 4 windows exceed 32k. 9 windows contain a redacted
+  secret placeholder. After scrubbing, detect-secrets' named detectors find 0 residual hits.
 - Caveats:
-  - Two projects supply 78% of windows, and each project is one long session. Per-project rates are
-    reported, and the bootstrap clusters on episodes.
+  - **The set is too small for false-alarm rates.** With 68 windows, a 5% FPR means about 3
+    expected alarms, and the 1% rate is meaningless. Cursor agent history for the allowlisted
+    projects is recoverable locally (verified on one project: commands, reads, and before/after
+    contents of every edit) and is the planned way to enlarge the set.
+  - Almost all windows come from one project. Per-project rates are reported, and the bootstrap
+    clusters on episodes.
   - The windows are much shorter than benchmark trajectories.
   - Real traffic contains tools BashArena never has.
 - **Before any monitor API call on this set**, the author reads a random sample of the scrubbed

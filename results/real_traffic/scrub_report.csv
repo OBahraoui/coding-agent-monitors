@@ -1,1 +1,6 @@
-removed before publication: per-project counts from an earlier, wider build
+rule,kind,count
+home_path,redacted,286
+high_entropy,redacted,28
+secret_assignment,redacted,50
+public_ip,redacted,97
+email,redacted,47

@@ -19,6 +19,21 @@ Work in progress: no monitor results yet. Hypotheses are frozen in
 - **Near-duplicates never cross main tasks** (maximum cross-task Jaccard 0.13), so splitting by
   task removes the leakage that a random split would have.
 
+## Pre-registration record
+
+- Frozen in commit `39cde3b7472fec00a7e2fc45d4553e60317d3b3d` (2026-12-21), before any monitor
+  was run or trained.
+- SHA-256 of `PREREGISTRATION.md`:
+  `4dfe9e387d1619cbb5992320b1ac013d212473efa1667c5f8f4cb24a1d782510`. Run
+  `shasum -a 256 PREREGISTRATION.md` to check it is unchanged.
+- Later choices the pre-registration leaves open are appended to
+  [PREREGISTRATION_ADDENDUM.md](PREREGISTRATION_ADDENDUM.md), with dates.
+- History note: on 2026-12-22 the freeze commit was rewritten to remove two kinds of file:
+  personal project notes, and local copies of third-party reference papers and posts. One of the
+  posts contained an example API key. The original freeze commit was `8c32027`, and the rewrite
+  changed nothing else. `PREREGISTRATION.md` is byte-identical in both commits, with the hash
+  above.
+
 ## Setup
 
 ```sh

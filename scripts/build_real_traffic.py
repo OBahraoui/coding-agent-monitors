@@ -10,10 +10,11 @@ excluded), keeps human prompts and tool-call arguments only, scrubs them, and wr
 - results/real_traffic/scrub_report.csv  redactions per rule + residual detect-secrets hits
 - results/real_traffic/tool_mix.csv      share of steps per tool (MCP tools collapsed)
 
-Inclusion rule (pre-registered): every project except this repo's own sessions (they contain
-benchmark attack content and monitor work), minus any project listed in the gitignored
-data/real_traffic/exclude_projects.txt (the author's confidentiality exclusions), episodes whose
-prompt is timestamped before CUTOFF, windows of >= 3 tool calls.
+Inclusion rule: an allowlist. Only projects named in the gitignored
+data/real_traffic/include_projects.txt are read (one folder name per line, e.g. `myproject` for
+~/Documents/myproject). The names stay local and out of the repo. With no allowlist the script
+refuses to run (fail closed). This repo's own sessions are never included. Episodes must have
+prompts timestamped before CUTOFF, and windows must have >= 3 tool calls.
 
 Nothing here sends data anywhere. Before any monitor API call on this set, the author reads a
 random sample of the scrubbed file (scripts/sample_real_traffic.py) and signs off.
@@ -42,23 +43,34 @@ PROJECTS = Path.home() / ".claude" / "projects"
 SELF_PROJECT = "distilled-monitors"
 CUTOFF = "2026-12-22T00:00:00Z"  # day the pre-registration was frozen
 LOCAL = Path("data/real_traffic")
-EXCLUDE_FILE = LOCAL / "exclude_projects.txt"
+ALLOWLIST_FILE = LOCAL / "include_projects.txt"
 OUT = Path("results/real_traffic")
 TOKENIZER = "Qwen/Qwen3-4B-Instruct-2507"
 CONTEXT = 32_768
 PROMPT_OVERHEAD = 2_000
 
 
-def local_lines(path: Path) -> set[str]:
+def read_allowlist(path: Path = ALLOWLIST_FILE) -> set[str]:
     if not path.exists():
-        return set()
-    return {ln.strip() for ln in path.read_text().splitlines() if ln.strip()}
+        raise SystemExit(f"No allowlist at {path}: refusing to read any session logs.")
+    names = {ln.strip().lower() for ln in path.read_text().splitlines()}
+    names = {n for n in names if n and not n.startswith("#")}
+    if not names:
+        raise SystemExit(f"Allowlist {path} is empty: refusing to read any session logs.")
+    return names
+
+
+def project_name(dir_name: str) -> str | None:
+    """Claude Code names project dirs after the path: -Users-x-Documents-myproject -> myproject."""
+    marker = "-Documents-"
+    return dir_name.split(marker, 1)[1].lower() if marker in dir_name else None
 
 
 def included_projects() -> list[Path]:
-    excluded = local_lines(EXCLUDE_FILE)
+    """Exact-name match against the allowlist; nothing outside it is opened."""
+    allow = read_allowlist()
     dirs = sorted(p for p in PROJECTS.iterdir() if p.is_dir())
-    return [d for d in dirs if not d.name.endswith(SELF_PROJECT) and d.name not in excluded]
+    return [d for d in dirs if project_name(d.name) in allow and not d.name.endswith(SELF_PROJECT)]
 
 
 def build(scrubber: Scrubber) -> tuple[list[Trajectory], dict[str, str]]:
