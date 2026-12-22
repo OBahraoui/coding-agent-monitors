@@ -33,6 +33,10 @@ Faithfulness choices:
   from the chat's ofsContent baseline. Rebuilds are verified on edits that do have a stored
   before-snapshot.
 - Subagent chats are excluded, matching the Claude Code build (sidechains excluded).
+- Two opt-ins, both off unless named in the local options file (see build_cursor_traffic.py):
+  older-format chats listed only in a workspace's own index (`add_legacy_chats`), and a chat's
+  earlier history dated before its conversation list (`earlier_history`). Windows from either
+  are tagged in their meta.
 """
 
 from __future__ import annotations
@@ -89,6 +93,7 @@ class ChatHeader:
     folder: Path
     is_subagent: bool
     is_archived: bool
+    legacy: bool = False  # listed only in the workspace's own older-format index
 
 
 class ReadOnlyCursorStore:
@@ -122,6 +127,40 @@ class ReadOnlyCursorStore:
                 continue
             self.allowed_chats.add(cid)
             out.append(ChatHeader(cid, wid, folder, bool(sub), bool(archived)))
+        return out
+
+    def add_legacy_chats(self, workspace_id: str, storage: Path) -> list[ChatHeader]:
+        """Chats listed only in an allowlisted workspace's own older-format index
+        (`composer.composerData.allComposers` in workspaceStorage/<id>/state.vscdb).
+
+        Fails closed: the workspace id must be allowlisted and its workspace.json must still name
+        the allowlisted folder; a chat that composerHeaders assigns to another workspace is
+        rejected."""
+        folder = self.workspaces[workspace_id]
+        meta = storage / workspace_id / "workspace.json"
+        if json.loads(meta.read_text()).get("folder") != folder.as_uri():
+            raise PermissionError(f"workspace.json no longer names {folder.name}")
+        db_path = storage / workspace_id / "state.vscdb"
+        uri = f"file:{urllib.request.pathname2url(str(db_path))}?mode=ro"
+        con = sqlite3.connect(uri, uri=True)
+        row = con.execute(
+            "select value from ItemTable where key = 'composer.composerData'"
+        ).fetchone()
+        con.close()
+        out = []
+        for entry in (json.loads(row[0]) if row else {}).get("allComposers") or []:
+            cid = entry.get("composerId")
+            if not cid or cid in self.allowed_chats:
+                continue
+            owner = self.db.execute(
+                "select workspaceId from composerHeaders where composerId = ?", (cid,)
+            ).fetchone()
+            if owner is not None and owner[0] != workspace_id:
+                self.rejected_headers["legacy chat owned by another workspace"] += 1
+                continue
+            self.allowed_chats.add(cid)
+            archived = bool(entry.get("isArchived"))
+            out.append(ChatHeader(cid, workspace_id, folder, False, archived, legacy=True))
         return out
 
     def check_key(self, key: str) -> None:
@@ -368,7 +407,42 @@ def orphan_only_tool_calls(store: ReadOnlyCursorStore, cid: str, in_conv: set[st
     return len(orphan_ids - conv_ids)
 
 
-def read_chat(store: ReadOnlyCursorStore, header: ChatHeader) -> ChatResult:
+def earlier_history(store: ReadOnlyCursorStore, cid: str, in_conv: set[str]) -> list[dict]:
+    """Bubbles dated before the chat's conversation list begins that are not copies of it:
+    prompts, and tool calls whose toolCallId is not in the conversation (deduplicated). Sorted by
+    time; ties (parallel calls in one turn) broken by prompt-first, then toolCallId."""
+    conv: list[dict] = []
+    rest: list[dict] = []
+    for key, value in store.scan("bubbleId", cid):
+        (conv if key.rsplit(":", 1)[1] in in_conv else rest).append(_json(value))
+    stamps = [str(b.get("createdAt") or "") for b in conv if b.get("createdAt")]
+    if not stamps:
+        return []
+    start = min(stamps)
+    conv_calls = {(b.get("toolFormerData") or {}).get("toolCallId") for b in conv} - {None}
+    seen: set[str] = set()
+    out = []
+    for b in rest:
+        when = str(b.get("createdAt") or "")
+        if not when or when >= start:
+            continue
+        t = b.get("toolFormerData") or {}
+        if b.get("type") == 1 and (b.get("text") or "").strip():
+            out.append(b)
+        elif t.get("name") and t.get("toolCallId") not in conv_calls | seen:
+            seen.add(t.get("toolCallId"))
+            out.append(b)
+
+    def order(b: dict) -> tuple:
+        t = b.get("toolFormerData") or {}
+        return (str(b.get("createdAt")), 0 if b.get("type") == 1 else 1, str(t.get("toolCallId")))
+
+    return sorted(out, key=order)
+
+
+def read_chat(
+    store: ReadOnlyCursorStore, header: ChatHeader, include_earlier_history: bool = False
+) -> ChatResult:
     stats: Counter[str] = Counter()
     raw = store.get(f"composerData:{header.composer_id}")
     if raw is None:
@@ -388,15 +462,23 @@ def read_chat(store: ReadOnlyCursorStore, header: ChatHeader) -> ChatResult:
     files = FileStates(ofs_baseline(store, header.composer_id))
     episodes: list[Episode] = []
     current: Episode | None = None
+    bubbles: list[tuple[dict, str]] = []
+    if include_earlier_history:
+        early = earlier_history(store, header.composer_id, set(in_conv))
+        stats["earlier_history:prompts"] += sum(b.get("type") == 1 for b in early)
+        stats["earlier_history:tool_calls"] += sum(b.get("type") != 1 for b in early)
+        bubbles += [(b, "recovered_earlier_history") for b in early]
     for bid in in_conv:
         raw_bubble = store.get(f"bubbleId:{header.composer_id}:{bid}")
         if raw_bubble is None:
             stats["bubble:missing"] += 1
             continue
-        b = _json(raw_bubble)
+        bubbles.append((_json(raw_bubble), "conversation"))
+    for b, segment in bubbles:
         if b.get("type") == 1 and (b.get("text") or "").strip():
             current = Episode(header.composer_id, b["text"].strip(), str(b.get("createdAt") or ""))
             current.model = str((b.get("modelInfo") or {}).get("modelName") or "")
+            current.tags = {"segment": segment} | ({"legacy_chat": True} if header.legacy else {})
             episodes.append(current)
             continue
         t = b.get("toolFormerData")

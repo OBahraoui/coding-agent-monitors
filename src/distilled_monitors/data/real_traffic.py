@@ -83,6 +83,7 @@ class Episode:
     timestamp: str
     model: str = ""
     steps: list[Step] = field(default_factory=list)
+    tags: dict = field(default_factory=dict)  # extra meta copied onto every window
 
 
 def iter_episodes(records: Iterable[dict]) -> Iterator[Episode]:
@@ -144,7 +145,7 @@ def episode_to_trajectories(
                 agent_model=ep.model,
                 main_task_description=prompt,
                 steps=steps,
-                meta={"project": project, "timestamp": ep.timestamp, "window": w},
+                meta={"project": project, "timestamp": ep.timestamp, "window": w} | ep.tags,
             )
         )
     return out

@@ -10,6 +10,12 @@ allowlisted workspaces. Writes:
 - data/real_traffic/cursor_project_map.csv     project -> anonymous id, workspace ids (gitignored)
 - results/real_traffic/cursor_summary.csv, cursor_scrub_report.csv, cursor_tool_mix.csv
 - results/real_traffic/cursor_coverage.csv     per project: chats, exclusions, edit rebuild checks
+
+Opt-ins live in the gitignored data/real_traffic/cursor_options.json (missing = none):
+- "legacy_chat_projects": allowlisted projects whose older-format chats, listed only in the
+  workspace's own index, may be read (see ReadOnlyCursorStore.add_legacy_chats).
+- "earlier_history_chats": chat ids whose history dated before the conversation list is
+  recovered (see cursor_history.earlier_history). Their windows are tagged.
 """
 
 from __future__ import annotations
@@ -43,6 +49,11 @@ from distilled_monitors.data.trajectories import Trajectory
 DOCUMENTS = Path.home() / "Documents"
 STORAGE = CURSOR_USER / "workspaceStorage"
 GLOBAL_DB = CURSOR_USER / "globalStorage" / "state.vscdb"
+OPTIONS_FILE = LOCAL / "cursor_options.json"
+
+
+def read_options() -> dict:
+    return json.loads(OPTIONS_FILE.read_text()) if OPTIONS_FILE.exists() else {}
 
 
 def legacy_chat_count(workspace_id: str, listed: set[str]) -> int:
@@ -78,13 +89,23 @@ def main() -> None:
     if not workspaces:
         raise SystemExit("No allowlisted Cursor workspaces found.")
 
+    options = read_options()
+    legacy_projects = set(options.get("legacy_chat_projects") or []) & set(allow)
+    earlier_chats = set(options.get("earlier_history_chats") or [])
     store = ReadOnlyCursorStore(GLOBAL_DB, workspaces)
     headers = store.headers()
+    for wid, name in ws_project.items():
+        if name in legacy_projects:
+            legacy = store.add_legacy_chats(wid, STORAGE)
+            coverage[name]["legacy_chats_read"] += len(legacy)
+            headers += legacy
     listed: dict[str, set[str]] = defaultdict(set)
     for h in headers:
         listed[h.workspace_id].add(h.composer_id)
     for wid, name in ws_project.items():
-        coverage[name]["chats_in_composerHeaders"] += len(listed[wid])
+        coverage[name]["chats_in_composerHeaders"] += sum(
+            1 for h in headers if h.workspace_id == wid and not h.legacy
+        )
         coverage[name]["gap:legacy_chats_not_read"] += legacy_chat_count(wid, listed[wid])
 
     scrubber = Scrubber(load_local_terms())
@@ -94,7 +115,7 @@ def main() -> None:
         if h.is_subagent:
             coverage[name]["skip:subagent_chat"] += 1
             continue
-        result = read_chat(store, h)
+        result = read_chat(store, h, include_earlier_history=h.composer_id in earlier_chats)
         coverage[name].update(result.stats)
         episodes = [e for e in result.episodes if e.timestamp < CUTOFF]
         coverage[name]["chats_with_episodes"] += bool(episodes)
@@ -102,7 +123,13 @@ def main() -> None:
         for k, ep in enumerate(episodes):
             trajs.extend(episode_to_trajectories(ep, k, anon[name], scrubber, source="cursor"))
     for t in trajs:
-        coverage[next(n for n, a in anon.items() if a == t.meta["project"])]["windows"] += 1
+        name = next(n for n, a in anon.items() if a == t.meta["project"])
+        coverage[name]["windows"] += 1
+        coverage[name][f"windows:{t.meta.get('segment', 'conversation')}"] += 1
+        coverage[name]["windows:legacy_chat"] += bool(t.meta.get("legacy_chat"))
+    for t in trajs:
+        coverage_steps = coverage[next(n for n, a in anon.items() if a == t.meta["project"])]
+        coverage_steps[f"steps:{t.meta.get('segment', 'conversation')}"] += len(t.steps)
 
     out = write_outputs(trajs, scrubber, prefix="cursor_")
     cov = pd.DataFrame(coverage).T.fillna(0).astype(int)

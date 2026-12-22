@@ -33,6 +33,15 @@ Work in progress: no monitor results yet. Hypotheses are frozen in
   posts contained an example API key. The original freeze commit was `8c32027`, and the rewrite
   changed nothing else. `PREREGISTRATION.md` is byte-identical in both commits, with the hash
   above.
+- Deviations and integrity notes, including a gap in the freeze commit, are logged in
+  [DEVIATIONS.md](DEVIATIONS.md).
+
+## TODO
+
+- [ ] **Recreate the GitHub repo before going public.** The freeze commit was rewritten and
+  force-pushed, but GitHub keeps the original commit (`8c32027`, which held personal notes and
+  third-party copies) reachable by its SHA. Delete the repo, then create it again and push, rather
+  than flipping it to public.
 
 ## Setup
 

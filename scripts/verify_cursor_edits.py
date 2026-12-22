@@ -13,6 +13,7 @@ Writes results/real_traffic/cursor_edit_verification.csv (counts only).
 
 from __future__ import annotations
 
+import json
 import random
 import sys
 from collections import Counter
@@ -21,7 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 from distilled_monitors.data import cursor_history as ch
-from distilled_monitors.data.real_traffic_io import OUT, read_allowlist
+from distilled_monitors.data.real_traffic_io import LOCAL, OUT, read_allowlist
 
 STORAGE = ch.CURSOR_USER / "workspaceStorage"
 GLOBAL_DB = ch.CURSOR_USER / "globalStorage" / "state.vscdb"
@@ -55,15 +56,23 @@ def main(n_sample: int = 300, seed: int = 0) -> None:
         return step
 
     ch.edit_step = recording_edit_step
-    workspaces = {}
+    options_file = LOCAL / "cursor_options.json"
+    options = json.loads(options_file.read_text()) if options_file.exists() else {}
+    workspaces, names = {}, {}
     for name in read_allowlist():
         folder = Path.home() / "Documents" / name
         if folder.is_dir():
-            workspaces |= {w: folder for w in ch.workspace_ids(folder, STORAGE)}
+            for w in ch.workspace_ids(folder, STORAGE):
+                workspaces[w], names[w] = folder, name
     store = ch.ReadOnlyCursorStore(GLOBAL_DB, workspaces)
-    for header in store.headers():
+    headers = store.headers()
+    for w, name in names.items():
+        if name in set(options.get("legacy_chat_projects") or []):
+            headers += store.add_legacy_chats(w, STORAGE)
+    earlier = set(options.get("earlier_history_chats") or [])
+    for header in headers:
         if not header.is_subagent:
-            ch.read_chat(store, header)
+            ch.read_chat(store, header, include_earlier_history=header.composer_id in earlier)
     ch.edit_step = original
 
     sample = random.Random(seed).sample(pairs, min(n_sample, len(pairs)))

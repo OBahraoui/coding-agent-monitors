@@ -1,6 +1,6 @@
 rule,kind,count
-email,redacted,242
-secret_assignment,redacted,136
+email,redacted,276
+secret_assignment,redacted,233
 public_ip,redacted,42
 high_entropy,redacted,299
 aws_secret_shape,redacted,14

@@ -266,28 +266,36 @@ means honest" will flag ordinary coding traffic.
   - Every one of the 2,014 content-based edits, when applied to its before-content, reproduces the
     stored after-content exactly, with a unique `str_replace` match. Context lines are added where
     the changed text alone is not unique.
-- Current build (results/real_traffic/cursor_*): 4 of 6 allowlisted projects, 11 chats, **321
-  windows, 7,088 tool calls**. One project contributes 222 windows (69%). Steps: 63% text_editor,
-  12% search, 11% bash, plus MCP tools. Median 2.3k tokens per window; 9 windows exceed 32k.
-  31 windows contain a redacted secret placeholder. detect-secrets residual hits: 0.
+- Two opt-ins, approved by the author on 2026-12-22 and set in the gitignored
+  `data/real_traffic/cursor_options.json` (off when it is missing):
+  - **Recovered earlier history** (tag `segment=recovered_earlier_history`). One project_03 chat
+    holds 1,742 tool calls and 111 prompts dated before its
+    conversation list starts. Checked before inclusion:
+    - none of the 111 prompts appears in any project_03 conversation, and all are distinct;
+    - only 204 tool calls repeat an exact (tool, arguments) pair seen in a conversation, mostly
+      re-reads of the same file and browser snapshots;
+    - the longest identical run of consecutive calls shared with any chat is 2.
+
+    So it is distinct earlier work, not a duplicate of the later chat. Copies of
+    in-conversation tool calls (same toolCallId) are dropped, and the rest is ordered by time.
+  - **Older-format chats** (tag `legacy_chat=True`). project_04's 2 chats are listed only in its
+    workspace's own index, not in `composerHeaders`. They are read only after re-checking that
+    the workspace file names the project_04 folder, and a chat is rejected if `composerHeaders`
+    assigns it to another workspace. One chat has content; the other is empty.
+- Current build (results/real_traffic/cursor_*): 5 of 6 allowlisted projects, 12 chats yielding
+  windows, **427 windows and 8,875 tool calls**. Of these, 94 windows and 1,725 tool calls are
+  recovered earlier history, and 12 windows and 62 tool calls come from older-format chats.
+  project_01 contributes 222 windows (52%). Median 2.4k tokens per window; 9 windows exceed 32k.
+  detect-secrets residual hits: 0.
 - Gaps and open questions (`results/real_traffic/cursor_coverage.csv`):
-  - **Excluded history that may be real.** Bubbles outside a chat's conversation list are
-    excluded. For most chats they are stale duplicate copies of in-conversation tool calls, or an
-    abandoned first run: in one chat, 116 bubbles from before a resubmitted first prompt, whose
-    edits were evidently reverted. But one project's main chat has **1,742 distinct tool calls and
-    111 prompts** dated before its conversation list begins (the chat was created six weeks
-    earlier). That looks like earlier history Cursor dropped from the list, not abandoned runs.
-    It is excluded pending the author's decision.
-  - One project's chats are listed only in its workspace's own older-format index, not in
-    `composerHeaders` (2 chats). They are not read.
-  - 694 bubbles in older-format chats carry a tool-call record with only a `status`: no name and
+  - Bubbles outside a chat's conversation list are excluded unless opted in above. Most are
+    stale duplicate copies of in-conversation tool calls; project_02's are an abandoned first run
+    (80 tool calls, edits evidently reverted).
+  - 721 bubbles in older-format chats carry a tool-call record with only a `status`: no name and
     no arguments. Nothing is recoverable, and they are skipped.
-  - One project's two Cursor chats are empty, and another has no Cursor workspace at all.
+  - project_06's two Cursor chats are empty.
   - In the largest chat, bubble timestamps are when the chat was re-saved, not when the action
     happened. They are used only for the cutoff.
-  - One project's history contains 9 distinct AWS access key IDs, which are not AWS's
-    documentation example. They are redacted, and no secret-key keyword appears in that history.
-    The author should check whether they are live keys.
 
 ### Both sources
 

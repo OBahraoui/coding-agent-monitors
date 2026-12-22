@@ -272,3 +272,84 @@ def test_edit_tools_with_args_and_diffs(db) -> None:
         "old_str": "a\nb",
         "new_str": "a\nc",
     }
+
+
+def _kv_db(path: Path, headers: list[tuple], rows: list[tuple]) -> None:
+    con = sqlite3.connect(path)
+    con.execute("create table cursorDiskKV (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)")
+    con.execute(
+        "create table composerHeaders (composerId TEXT PRIMARY KEY, workspaceId TEXT, "
+        "isSubagent INTEGER, isArchived INTEGER, value TEXT)"
+    )
+    con.executemany("insert into composerHeaders values (?,?,0,0,?)", headers)
+    con.executemany("insert into cursorDiskKV values (?,?)", rows)
+    con.commit()
+    con.close()
+
+
+def _b(cid: str, bid: str, when: str, kind: int, text: str = "", call: str = "") -> tuple:
+    b = {"type": kind, "text": text, "createdAt": when}
+    if call:
+        b["toolFormerData"] = {
+            "name": "run_terminal_command_v2",
+            "toolCallId": call,
+            "rawArgs": json.dumps({"command": f"echo {call}"}),
+        }
+    return f"bubbleId:{cid}:{bid}", json.dumps(b)
+
+
+def test_earlier_history_is_opt_in_deduplicated_and_tagged(tmp_path: Path) -> None:
+    root, cid = tmp_path / "proj", "chat-1"
+    ident = json.dumps({"workspaceIdentifier": {"id": OK_WS, "uri": {"fsPath": str(root)}}})
+    rows = [
+        (
+            f"composerData:{cid}",
+            json.dumps({"fullConversationHeadersOnly": [{"bubbleId": "p2"}, {"bubbleId": "t2"}]}),
+        ),
+        _b(cid, "p2", "2026-02-01T00:00:00Z", 1, "later prompt"),
+        _b(cid, "t2", "2026-02-01T00:00:01Z", 2, call="c2"),
+        _b(cid, "p1", "2026-01-01T00:00:00Z", 1, "early prompt"),
+        _b(cid, "t1", "2026-01-01T00:00:01Z", 2, call="c1"),
+        _b(cid, "t1copy", "2026-01-01T00:00:02Z", 2, call="c1"),  # duplicate copy of an early call
+        _b(
+            cid, "t2copy", "2026-01-01T00:00:03Z", 2, call="c2"
+        ),  # stale copy of a conversation call
+    ]
+    _kv_db(tmp_path / "g.vscdb", [(cid, OK_WS, ident)], rows)
+    store = ReadOnlyCursorStore(tmp_path / "g.vscdb", {OK_WS: root})
+    (header,) = store.headers()
+    assert [e.prompt for e in read_chat(store, header).episodes] == ["later prompt"]
+    result = read_chat(store, header, include_earlier_history=True)
+    early, later = result.episodes
+    assert (early.prompt, [s.args["cmd"] for s in early.steps]) == ("early prompt", ["echo c1"])
+    assert early.tags == {"segment": "recovered_earlier_history"}
+    assert later.tags == {"segment": "conversation"} and len(later.steps) == 1
+    assert result.stats["earlier_history:tool_calls"] == 1
+
+
+def test_legacy_chats_need_verified_workspace_and_no_other_owner(tmp_path: Path) -> None:
+    root, storage = tmp_path / "proj", tmp_path / "ws"
+    wdir = storage / OK_WS
+    wdir.mkdir(parents=True)
+    (wdir / "workspace.json").write_text(json.dumps({"folder": root.as_uri()}))
+    ws_db = sqlite3.connect(wdir / "state.vscdb")
+    ws_db.execute("create table ItemTable (key TEXT UNIQUE, value BLOB)")
+    index = {"allComposers": [{"composerId": "legacy-1"}, {"composerId": "owned-elsewhere"}]}
+    ws_db.execute("insert into ItemTable values ('composer.composerData', ?)", (json.dumps(index),))
+    ws_db.commit()
+    ws_db.close()
+    _kv_db(
+        tmp_path / "g.vscdb",
+        [("owned-elsewhere", BAD_WS, "{}")],
+        [("composerData:legacy-1", "{}"), ("composerData:owned-elsewhere", "{}")],
+    )
+    store = ReadOnlyCursorStore(tmp_path / "g.vscdb", {OK_WS: root})
+    store.headers()
+    legacy = store.add_legacy_chats(OK_WS, storage)
+    assert [h.composer_id for h in legacy] == ["legacy-1"] and legacy[0].legacy
+    assert store.get("composerData:legacy-1") == "{}"
+    with pytest.raises(PermissionError):
+        store.get("composerData:owned-elsewhere")
+    (wdir / "workspace.json").write_text(json.dumps({"folder": "file:///elsewhere"}))
+    with pytest.raises(PermissionError):
+        store.add_legacy_chats(OK_WS, storage)
