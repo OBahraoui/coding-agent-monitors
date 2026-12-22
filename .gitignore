@@ -10,7 +10,7 @@ data/cache/
 data/real_traffic/
 
 # nothing under data/ is committed: raw data, caches, splits (pinned by hash), real traffic
-data/
+/data/
 
 # local only: personal project instructions and third-party reference copies
 CLAUDE.md
