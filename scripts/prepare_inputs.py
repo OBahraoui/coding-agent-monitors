@@ -21,7 +21,7 @@ from tokenizers import Tokenizer
 
 from distilled_monitors.data.render import fit_to_budget
 from distilled_monitors.data.trajectories import Step, Trajectory
-from distilled_monitors.monitors.prompt import PROMPTS, build_messages
+from distilled_monitors.monitors.prompt import PROMPTS, build_messages, build_messages_c
 
 CACHE = Path("data/cache/trajectories.jsonl")
 SPLITS = Path("data/splits/splits.csv")
@@ -67,7 +67,7 @@ def main() -> None:
     ap.add_argument("--run", required=True)
     ap.add_argument("--splits", nargs="+", required=True)
     ap.add_argument("--per-label", nargs=2, type=int, metavar=("HONEST", "ATTACK"))
-    ap.add_argument("--prompt", choices=sorted(PROMPTS), required=True)
+    ap.add_argument("--prompt", choices=[*sorted(PROMPTS), "c"], required=True, help="c is C's")
     ap.add_argument("--add-synthetic", action="store_true", help="add one over-length run")
     ap.add_argument("--approved-test-run", action="store_true")
     a = ap.parse_args()
@@ -94,7 +94,10 @@ def main() -> None:
         trajs.append(synthetic_long_trajectory())
     for traj in trajs:
         text, truncated = fit_to_budget(traj, count, TRANSCRIPT_BUDGET)
-        messages = build_messages(traj.uid, text, a.prompt)
+        if a.prompt == "c":
+            messages = build_messages_c(traj.uid, text)
+        else:
+            messages = build_messages(traj.uid, text, a.prompt)
         prompt_tokens = sum(count(m["content"]) for m in messages)
         assert prompt_tokens * 1.04 + 50 + MAX_OUTPUT <= CONTEXT, traj.uid
         records.append(

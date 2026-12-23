@@ -3,7 +3,8 @@
   uv run modal run scripts/modal_score.py::download --model B      # CPU only, once per model
   uv run modal run scripts/modal_score.py::run --model B --run-name val_v1 --max-usd 2
 
-One GPU at most, with a hard timeout and a spending stop (--max-usd, per attempt). Answers are saved to the Volume after every chunk, so
+One GPU at most, with a hard timeout and a spending stop (--max-usd, counting earlier attempts of
+the same run up to their last save). Answers are saved to the Volume after every chunk, so
 running the same command again resumes where it stopped, as does a preempted container. --pilot
 first times a pass that emits a single token, to separate reading speed from writing speed.
 
@@ -71,7 +72,7 @@ def fetch_weights(model: str) -> str:
 def score(model: str, run_name: str, max_usd: float, pilot: bool = False) -> dict:
     """Answer every prompt in inputs/<run>.jsonl that has no saved answer yet.
 
-    Starts no new chunk if that chunk would probably push this attempt's cost past `max_usd`.
+    Starts no new chunk if that chunk would probably push this run's cost past `max_usd`.
     """
     started = time.time()
     from vllm import LLM, SamplingParams
@@ -79,6 +80,8 @@ def score(model: str, run_name: str, max_usd: float, pilot: bool = False) -> dic
     prompts = [json.loads(x) for x in (VOL / "inputs" / f"{run_name}.jsonl").open()]
     out = VOL / "runs" / run_name / f"{model}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
+    spent_file = out.with_suffix(".spent_s.txt")
+    earlier_s = float(spent_file.read_text()) if spent_file.exists() else 0.0
     done = {json.loads(x)["uid"] for x in out.open()} if out.exists() else set()
     todo = [p for p in prompts if p["uid"] not in done]
     if not todo:
@@ -115,7 +118,7 @@ def score(model: str, run_name: str, max_usd: float, pilot: bool = False) -> dic
     slowest = 0.0
     for i in range(0, len(todo), CHUNK):
         batch = todo[i : i + CHUNK]
-        if (time.time() - started + slowest) / 3600 * USD_PER_HOUR > max_usd:
+        if (earlier_s + time.time() - started + slowest) / 3600 * USD_PER_HOUR > max_usd:
             stats["stopped_early"] = True
             break
         answers, seconds = generate(batch, MAX_OUTPUT)
@@ -142,6 +145,7 @@ def score(model: str, run_name: str, max_usd: float, pilot: bool = False) -> dic
                 f.write(json.dumps(row) + "\n")
                 stats["input_tokens"] += row["input_tokens"]
                 stats["output_tokens"] += row["output_tokens"]
+        spent_file.write_text(str(earlier_s + time.time() - started))
         volume.commit()
         stats["answer_s"] += seconds
         stats["scored"] += len(batch)

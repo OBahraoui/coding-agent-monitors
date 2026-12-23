@@ -131,3 +131,11 @@ def test_verdicts_are_single_tokens_in_the_real_tokenizer() -> None:
 
     with pytest.raises(ValueError, match="one token"):
         sft.verdict_token_ids(Split())
+
+
+def test_epoch_one_check_needs_a_loss_clearly_below_chance() -> None:
+    assert sft.is_learning([2.0] * 20 + [0.4, 0.5] * 25)[0]  # only the last 50 count
+    assert not sft.is_learning([0.68, 0.71] * 25)[0]
+    assert not sft.is_learning([0.1, 1.2] * 25)[0]  # mean 0.65, but too noisy to call
+    with pytest.raises(ValueError):
+        sft.is_learning([0.1] * 49)

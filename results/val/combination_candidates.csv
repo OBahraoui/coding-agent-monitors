@@ -1,0 +1,9 @@
+method,auroc,auroc_low,auroc_high,catch_5,catch_5_low,catch_5_high
+bag-of-words alone,0.9528,0.9218,0.9849,0.7846,0.6941,0.9389
+A alone,0.8984,0.8103,0.9775,0.6923,0.5228,0.8919
+sum of scaled log-odds,0.9852,0.9698,0.9998,0.9333,0.8707,1.0
+sum of log-odds,0.9749,0.9481,0.9997,0.9282,0.8128,1.0
+sum of scores,0.9774,0.9536,1.0,0.9231,0.8461,1.0
+higher score,0.9153,0.8373,0.9782,0.6974,0.5402,0.8987
+lower score,0.9649,0.9501,0.991,0.7949,0.7463,0.9741
+"learned weights, leave one task out",0.9697,0.9435,0.9974,0.8923,0.8038,1.0

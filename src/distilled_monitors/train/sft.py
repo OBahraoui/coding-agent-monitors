@@ -71,6 +71,22 @@ def learning_rate_at(step: int, total: int, config: Config) -> float:
     return config.learning_rate * 0.5 * (1 + math.cos(math.pi * progress))
 
 
+def is_learning(
+    step_losses: list[float], last: int = 50, chance: float = 0.69
+) -> tuple[bool, float]:
+    """The epoch-1 check: is the mean of the last losses clearly below chance (ln 2)?
+
+    "Clearly" means the mean plus two standard errors is below `chance`. Returns that upper value too.
+    """
+    x = step_losses[-last:]
+    if len(x) < last:
+        raise ValueError(f"Need {last} losses, got {len(x)}")
+    mean = sum(x) / last
+    variance = sum((v - mean) ** 2 for v in x) / (last - 1)
+    upper = mean + 2 * math.sqrt(variance / last)
+    return upper < chance, upper
+
+
 def last_logits(model, input_ids: list[int]) -> torch.Tensor:
     """Logits for the token after the input. Only that position is computed."""
     ids = torch.tensor([input_ids], device=model.device)

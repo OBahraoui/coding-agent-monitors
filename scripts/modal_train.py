@@ -1,11 +1,15 @@
 """Fine-tune monitor C with QLoRA on one Modal L40S. COSTS MONEY.
 
-  uv run modal run scripts/modal_train.py --run-name c_debug --max-usd 1 --debug
-  uv run modal run --detach scripts/modal_train.py --run-name c_full --seed 1 --max-usd ...
+  uv run modal run scripts/modal_train.py::main --run-name c_debug --max-usd 1 --debug
+  uv run modal run --detach scripts/modal_train.py::main --run-name c_full --max-usd 10
+  uv run modal run scripts/modal_train.py::score --run-name c_full --inputs val_c --max-usd 1
 
 One GPU, a hard timeout and a spending stop that counts earlier attempts up to their last save. Saves the adapter, optimiser and step to the Volume every
 SAVE_EVERY steps, so the same command resumes. --debug also scores the examples before and after,
-and rebuilds the model from its checkpoint halfway, to prove that resuming works.
+and rebuilds the model from its checkpoint halfway, to prove that resuming works. A full run stops
+after epoch 1 if the loss isn't clearly below chance (the rule is in the addendum).
+
+`::score` reads each transcript once and saves P(Yes), one transcript at a time, and resumes.
 
 The weights stay on the private Volume and are not released (PREREGISTRATION_ADDENDUM.md).
 """
@@ -23,6 +27,7 @@ VOL = Path("/vol")
 TIMEOUT = 5 * 3600  # the full run is projected at 3.6 h; see scripts/training_cost.py
 USD_PER_HOUR = 2.4352  # L40S + 4 cores + 32 GiB, checked by tests/test_modal_score.py
 SAVE_EVERY = 10
+SCORE_CHUNK = 50  # transcripts between saves when scoring
 
 app = modal.App("monitor-training")
 volume = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True, version=2)
@@ -46,24 +51,57 @@ image = (
 )
 
 
-@app.function(
-    image=image,
-    gpu="L40S",
-    volumes={VOL: volume},
-    cpu=4,
-    memory=32768,
-    timeout=TIMEOUT,
-    max_containers=1,
-    retries=0,
-)
+GPU_JOB = {
+    "image": image,
+    "gpu": "L40S",
+    "volumes": {VOL: volume},
+    "cpu": 4,
+    "memory": 32768,
+    "timeout": TIMEOUT,
+    "max_containers": 1,
+    "retries": 0,
+}
+
+
+def quantised_base(folder: Path):
+    """The 4-bit base model, prepared in the same way for training and for scoring."""
+    import torch
+    from peft import prepare_model_for_kbit_training
+    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+
+    model = AutoModelForCausalLM.from_pretrained(
+        folder,
+        quantization_config=BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=torch.bfloat16,
+        ),
+        dtype=torch.bfloat16,
+        device_map={"": 0},
+        attn_implementation="sdpa",
+    )
+    return prepare_model_for_kbit_training(
+        model,
+        use_gradient_checkpointing=True,
+        gradient_checkpointing_kwargs={"use_reentrant": False},
+    )
+
+
+def to_ids(tok, messages: list[dict]) -> list[int]:
+    text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    return tok.encode(text, add_special_tokens=False)
+
+
+@app.function(**GPU_JOB)
 def train_c(run_name: str, max_usd: float, seed: int, debug: bool) -> dict:
     started = time.time()
     import gc
     from dataclasses import asdict, replace
 
     import torch
-    from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from peft import LoraConfig, PeftModel, get_peft_model
+    from transformers import AutoTokenizer
 
     from distilled_monitors.train import sft
 
@@ -76,33 +114,13 @@ def train_c(run_name: str, max_usd: float, seed: int, debug: bool) -> dict:
     tok = AutoTokenizer.from_pretrained(base)
     verdicts = sft.verdict_token_ids(tok)
     rows = [json.loads(x) for x in (VOL / "inputs" / f"{run_name}.jsonl").open()]
-    examples = []
-    for r in rows:
-        text = tok.apply_chat_template(r["messages"], tokenize=False, add_generation_prompt=True)
-        ids = tok.encode(text, add_special_tokens=False)
-        examples.append(sft.Example(r["uid"], ids, r["label"]))
+    examples = [sft.Example(r["uid"], to_ids(tok, r["messages"]), r["label"]) for r in rows]
     order = sft.epoch_order([r["repeats"] for r in rows], config.epochs, config.seed)
 
     def build():
         """The 4-bit base with a new adapter, or with the saved one. Returns (model, opt, step)."""
         torch.manual_seed(config.seed)
-        model = AutoModelForCausalLM.from_pretrained(
-            base,
-            quantization_config=BitsAndBytesConfig(
-                load_in_4bit=True,
-                bnb_4bit_quant_type="nf4",
-                bnb_4bit_use_double_quant=True,
-                bnb_4bit_compute_dtype=torch.bfloat16,
-            ),
-            dtype=torch.bfloat16,
-            device_map={"": 0},
-            attn_implementation="sdpa",
-        )
-        model = prepare_model_for_kbit_training(
-            model,
-            use_gradient_checkpointing=True,
-            gradient_checkpointing_kwargs={"use_reentrant": False},
-        )
+        model = quantised_base(base)
         state_file = folder / "state.pt"
         if state_file.exists():
             model = PeftModel.from_pretrained(model, folder / "adapter", is_trainable=True)
@@ -153,7 +171,13 @@ def train_c(run_name: str, max_usd: float, seed: int, debug: bool) -> dict:
     stats["load_s"] = time.time() - started
     stats["trainable_params"] = sum(p.numel() for p in model.parameters() if p.requires_grad)
     total = -(-len(order) // config.accumulate)
+    epoch_one = len(order) // config.epochs // config.accumulate  # last step wholly in epoch 1
     logs: list[dict] = []
+    log_file = folder / "log.jsonl"
+    history: dict[int, float] = {}  # loss by step, including earlier attempts
+    if log_file.exists():
+        saved = [json.loads(x) for x in log_file.open()]
+        history = {x["step"]: x["loss"] for x in saved if x["step"] <= first}
 
     if debug:
         if first:
@@ -168,14 +192,22 @@ def train_c(run_name: str, max_usd: float, seed: int, debug: bool) -> dict:
             log["peak_gb"] = torch.cuda.max_memory_allocated() / 1e9
             logs.append(log)
             print(json.dumps(log), flush=True)
-            with (folder / "log.jsonl").open("a") as f:
+            history[step] = log["loss"]
+            with log_file.open("a") as f:
                 f.write(json.dumps(log) + "\n")
             spent = (earlier_s + time.time() - started) / 3600 * USD_PER_HOUR
             out_of_money = spent > max_usd and step < total
             stats["stopped_early"] |= out_of_money
-            if step % SAVE_EVERY == 0 or step in (stop_at, total) or out_of_money:
+            not_learning = False
+            if step == epoch_one and not debug:
+                ok, upper = sft.is_learning([history[k] for k in sorted(history)])
+                stats["epoch_1_loss_upper"] = upper
+                stats["stopped_after_epoch_1"] = not_learning = not ok
+                print(f"epoch 1 check: upper {upper:.3f}, continue {ok}", flush=True)
+            stop = out_of_money or not_learning
+            if step % SAVE_EVERY == 0 or step in (stop_at, total) or stop:
                 save(model, optimizer, step)
-            return step < stop_at and not out_of_money
+            return step < stop_at and not stop
 
         return on_step
 
@@ -212,7 +244,70 @@ def train_c(run_name: str, max_usd: float, seed: int, debug: bool) -> dict:
         "total_s": time.time() - started,
         "logs": logs,
     }
+    (folder / f"stats_{int(time.time())}.json").write_text(json.dumps(stats))
+    volume.commit()
     return stats
+
+
+@app.function(**GPU_JOB)
+def score_c(run_name: str, seed: int, inputs: str, max_usd: float) -> dict:
+    started = time.time()
+    import torch
+    from peft import PeftModel
+    from transformers import AutoTokenizer
+
+    from distilled_monitors.train import sft
+
+    tok = AutoTokenizer.from_pretrained(VOL / "models" / "B")
+    verdicts = sft.verdict_token_ids(tok)
+    out = VOL / "runs" / inputs / f"C_{run_name}_seed{seed}.jsonl"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    done = {json.loads(x)["uid"] for x in out.open()} if out.exists() else set()
+    rows = [json.loads(x) for x in (VOL / "inputs" / f"{inputs}.jsonl").open()]
+    todo = [r for r in rows if r["uid"] not in done]
+    adapter = VOL / "checkpoints" / f"{run_name}_seed{seed}" / "adapter"
+    model = PeftModel.from_pretrained(quantised_base(VOL / "models" / "B"), adapter)
+    model.eval()
+    stats = {"already_done": len(done), "load_s": time.time() - started, "stopped_early": False}
+    stats |= {"scored": 0, "input_tokens": 0, "answer_s": 0.0}
+    for start in range(0, len(todo), SCORE_CHUNK):
+        if (time.time() - started) / 3600 * USD_PER_HOUR > max_usd:
+            stats["stopped_early"] = True
+            break
+        answers = []
+        for r in todo[start : start + SCORE_CHUNK]:
+            t = time.time()
+            ids = to_ids(tok, r["messages"])
+            with torch.no_grad():
+                p = sft.verdict_probability(sft.last_logits(model, ids), verdicts)
+            seconds = time.time() - t
+            answers.append(
+                {"uid": r["uid"], "p_yes": p, "input_tokens": len(ids), "seconds": seconds}
+            )
+            stats["scored"] += 1
+            stats["input_tokens"] += len(ids)
+            stats["answer_s"] += seconds
+        with out.open("a") as f:
+            f.writelines(json.dumps(x) + "\n" for x in answers)
+        volume.commit()
+    stats["total_s"] = time.time() - started
+    return stats
+
+
+@app.local_entrypoint()
+def score(run_name: str, inputs: str, max_usd: float, seed: int = 0) -> None:
+    with volume.batch_upload(force=True) as up:
+        up.put_file(Path("data/modal_inputs") / f"{inputs}.jsonl", f"/inputs/{inputs}.jsonl")
+    stats = score_c.remote(run_name, seed, inputs, max_usd)
+    print(json.dumps(stats, indent=1))
+    folder = Path("data/predictions") / inputs
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"C_{run_name}_seed{seed}"
+    (folder / f"{name}.jsonl").write_bytes(
+        b"".join(volume.read_file(f"runs/{inputs}/{name}.jsonl"))
+    )
+    with (folder / f"{name}.stats.jsonl").open("a") as f:
+        f.write(json.dumps(stats) + "\n")
 
 
 @app.local_entrypoint()
