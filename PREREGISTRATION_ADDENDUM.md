@@ -90,3 +90,21 @@ With 6 of 61, the 95% interval for the true escalation rate on honest runs is 3.
 
 **How H4 is judged.** This follows the frozen file and is not a new decision. The frozen text sets the 30% cost limit on test_id ∪ test_ood, so the test-mix
 cost decides H4. The mostly-honest cost is reported beside it and does not change the verdict.
+
+## Dataset authors' request, and release of weights, 2026-12-23
+
+No score had been compared with a label when this was written.
+
+| Date | Decision | Value | Basis |
+|---|---|---|---|
+| 2026-12-23 | Release of C's weights (§ Release) | They won't be released. The frozen file deferred this to the end. | The dataset authors' request, quoted below |
+| 2026-12-23 | Reason for the fine-tuning hold | Only the open question about Anthropic's terms | The authors' request limits what we train and release, and is not the reason for the hold. |
+
+The MonitoringBench paper says: "We ask that the paper and dataset be excluded from model training
+corpora." Its datasheet (Appendix S) gives the discouraged uses as "Training attack models or
+production red-team tooling."
+
+If the hold is lifted, we train only a small classifier that flags attacks, for defensive research.
+The datasheet doesn't discourage that, though it doesn't mention training monitors either way. This
+is our reading, and the authors haven't confirmed it. We won't release the weights or any
+transcripts, so the project doesn't add the dataset to a training corpus.

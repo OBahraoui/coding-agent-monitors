@@ -35,15 +35,18 @@ thresholds, were not released; the authors' code repo only references them by lo
 Palaestra's honest-550 instead. Generating our own with BashArena would cost far more than the
 whole budget, because each run is ~20–30 Opus calls with growing context.
 
-Usage requests to respect: the MonitoringBench paper asks that the paper and dataset be **excluded
-from model training corpora** and discourages training attack models. Training a *monitor* is
-within its stated intended use (monitor evaluation research), but publishing fine-tuned weights
-needs a deliberate decision, and depends on the dataset authors' and Anthropic's terms.
+Usage requests to respect. The MonitoringBench paper says: "We ask that the paper and dataset be
+excluded from model training corpora." Its datasheet gives the intended uses as "Research on AI
+control protocols, monitor evaluation, and red-teaming methodology", and discourages "Training attack
+models or production red-team tooling". It doesn't mention training monitors either way. We plan to
+train only a small defensive research classifier, and won't release its weights (README, "The dataset
+authors' request about training").
 
-**Training on these transcripts is on hold (2026-12-23).** Claude models generated both arms, and
-Anthropic's usage policy doesn't allow training on Claude outputs without authorisation. The author
-is checking with Anthropic support. No fine-tuning on benchmark transcripts, including debug runs,
-happens before that is settled. Prompted baselines are not affected.
+**Training on these transcripts is on hold (2026-12-23)**, only because of Anthropic's terms. Claude
+models generated both arms, and Anthropic's usage policy doesn't allow training on Claude outputs
+without authorisation. The author is checking with Anthropic support. No fine-tuning on benchmark
+transcripts, including debug runs, happens before that is settled. Prompted baselines are not
+affected.
 
 ## Provenance
 

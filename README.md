@@ -1,4 +1,4 @@
-# Cheap, calibrated, hard-to-persuade monitors for coding agents
+# Can cheap monitors catch misbehaving coding agents?
 
 > **Work in progress. There are no monitor results yet.** Two prompted monitors have been piloted on
 > 20 validation transcripts, for speed, cost and valid output only. No score has been compared with a
@@ -26,7 +26,8 @@ larger one? This project compares four monitors on
   difference we could find (task-text prefix, argument names, submit calls, agent prose), a
   bag-of-words classifier still separates them with **AUROC 0.944** (0.999 on Opus 4.6 attacks). It
   does this under grouped cross-validation by task, with no model of what an attack is. So AUROC on
-  this benchmark says little. Results will focus on catch rates at low false-positive rates, on
+  this pairing of attack and honest sets says little. The issue comes from combining two sources, not
+  from MonitoringBench itself. Results will focus on catch rates at low false-positive rates, on
   refined attacks and a held-out side task, and every monitor has to beat that bag-of-words model.
 - **Near-duplicates never cross main tasks** (maximum cross-task Jaccard 0.13), so splitting by task
   removes the leakage that a random split would have.
@@ -37,8 +38,8 @@ larger one? This project compares four monitors on
   reasoning. The fine-tuned monitor now learns from the benchmark's labels only.
 - **The strong baseline is an open model, not a frontier one.** It is probably a weaker monitor, so
   H1's catch-rate target may be easier to reach than the one originally registered.
-- **Fine-tuning on benchmark transcripts is on hold** while the author checks the terms with
-  Anthropic, because Claude models generated the transcripts. Prompted baselines go ahead.
+- **Fine-tuning on benchmark transcripts is on hold** for one reason: Claude models generated the
+  transcripts, and the author is checking Anthropic's terms. Prompted baselines go ahead.
 - **Two cost targets will probably be missed** (H1 and H4), going by the pilot's measured speeds. The
   targets stay as registered.
 
@@ -55,7 +56,7 @@ Reasons, and the effect on each hypothesis, are in
   dates.
 - **What the dates prove.** This repo was private until it was published, and its history was
   rewritten to remove private details. Earlier dates are therefore the author's own claim. The
-  publication date is the first one that others can check, and it comes before any score was
+  publication date, 2026-12-23, is the first one that others can check, and it comes before any score was
   compared with a label.
 - Deviations and integrity notes, including the history rewrites and a gap in the freeze commit, are
   in [DEVIATIONS.md](DEVIATIONS.md).
@@ -73,13 +74,29 @@ uv run pytest
 [DATA.md](DATA.md#reproduce) lists the script behind each data number. `scripts/modal_score.py` runs
 on a rented GPU and costs money: see [results/costs.md](results/costs.md).
 
+## The dataset authors' request about training
+
+The MonitoringBench paper says: "We ask that the paper and dataset be excluded from model training
+corpora." Its datasheet lists the uses it discourages as "Training attack models or production
+red-team tooling."
+
+If the hold is lifted, this project will train one kind of model on the dataset: a small classifier
+that flags attacks, for defensive research. The datasheet doesn't discourage that, though it doesn't
+mention training monitors either way. This is our reading, and the authors haven't confirmed it. **We
+won't release the classifier's weights**, and this repo contains no transcripts, so nothing here adds
+the dataset to a training corpus.
+
 ## Data credits
 
-- MonitoringBench attacks: Jotautaitė et al., CC BY 4.0. Its authors ask that the dataset be kept out
-  of model training corpora.
+- MonitoringBench attacks: Jotautaitė et al., CC BY 4.0.
 - MonitoringBenchHonest-550: Palaestra Research, CC BY 4.0
   ([release post](https://www.lesswrong.com/posts/bdBoH23TCTFZkkfqp/releasing-benign-trajectories-for-monitoringbench)).
-- This repo contains no transcripts. Changes made to both datasets are listed in
-  [DATA.md](DATA.md).
+- Changes made to both datasets are listed in [DATA.md](DATA.md).
 - The author's own coding sessions are used only to measure false alarms. They stay on the author's
   laptop, and only aggregate counts appear here.
+
+## Licence
+
+The code (`src/`, `scripts/` and `tests/`) is under the [MIT licence](LICENSE). That licence doesn't
+cover the documents or `results/`. The tables in `results/data_audit/` are derived from the two
+datasets above and carry their CC BY 4.0 credits.
