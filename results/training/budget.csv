@@ -1,0 +1,11 @@
+item,usd
+spent so far,5.08
+"C: full training, 1 seed",8.71
+C: score val,0.37
+C: score both test sets,1.65
+A: score both test sets,7.8
+B: score both test sets,2.0
+total without storage,25.6
+"storage, a whole month at list price",3.31
+total with storage,28.91
+cap,28.0

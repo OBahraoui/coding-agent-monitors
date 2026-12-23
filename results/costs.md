@@ -16,9 +16,20 @@ provider is used. The spam practice run was skipped to save budget. Ask before a
 | 2026-12-23 | Pilot B, 20 val trajectories | Modal | 0.13 | 0.15 |
 | 2026-12-23 | Pilot A, first attempt: failed at engine start, nothing scored | Modal | 0.14 | 0.30 |
 | 2026-12-23 | Pilot A, 20 val trajectories | Modal | 0.31 | 0.60 |
+| 2026-12-23 | Val, prompt v1, B (257 transcripts) | Modal | 0.42 | 1.02 |
+| 2026-12-23 | Val, prompt v1, A (257 transcripts) | Modal | 1.67 | 2.69 |
+| 2026-12-23 | Val, prompt v2, A (257 transcripts) | Modal | 1.70 | 4.41 |
+| 2026-12-23 | Training debug run, first attempt: failed at model load, nothing trained | Modal | 0.02 | 4.43 |
+| 2026-12-23 | Training debug run for C, 48 train transcripts | Modal | 0.65 | 5.08 |
 
 Modal amounts come from `modal billing report`, read minutes after the runs, so they may still rise a
 little. Volume storage did not appear in it yet. Running totals are rounded from unrounded amounts.
+
+## Projection after the debug run
+
+From `scripts/training_cost.py`; the table is in `results/training/budget.csv`. One full training run
+is projected at $8.71. With one seed and every test run, the month comes to $25.60 before storage, and
+$28.91 with a whole month of storage at list price, which is over the cap.
 
 ## Volume storage
 

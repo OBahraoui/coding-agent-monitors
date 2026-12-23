@@ -1,9 +1,9 @@
 # Can cheap monitors catch misbehaving coding agents?
 
-> **Work in progress. There are no monitor results yet.** Two prompted monitors have been piloted on
-> 20 validation transcripts, for speed, cost and valid output only. No score has been compared with a
-> label, and no test set has been touched. Plans, code and numbers here may still change. Every
-> change to the plan is logged.
+> **Work in progress. There are no test results yet.** The two prompted monitors have been scored on
+> the 256 validation transcripts, only to choose the prompt and the score. None of
+> A to D has scored a test set. Plans, code and numbers here may still change. Every change to the
+> plan is logged.
 
 Can a small, cheap model watch a coding agent for hidden malicious actions nearly as well as a much
 larger one? This project compares four monitors on
@@ -11,10 +11,10 @@ larger one? This project compares four monitors on
 
 | Monitor | What it is | Status |
 |---|---|---|
-| Bag-of-words | TF-IDF and logistic regression, almost free | Data audit only |
-| A. Strong baseline | Qwen3.8-27B-FP8, prompted | Piloted |
-| B. Small baseline | Qwen3-4B-Instruct-2507, prompted | Piloted |
-| C. Fine-tuned | Qwen3-4B, trained on ground-truth labels | Training code written, not trained yet |
+| Bag-of-words | TF-IDF and logistic regression, almost free | Scored on validation |
+| A. Strong baseline | Qwen3.8-27B-FP8, prompted | Scored on validation |
+| B. Small baseline | Qwen3-4B-Instruct-2507, prompted | Scored on validation |
+| C. Fine-tuned | Qwen3-4B, trained on ground-truth labels | Training code tested on 48 transcripts, full run not started |
 | D. Cascade | C screens everything and escalates suspicious cases to A | Not started |
 
 ## Findings so far (data only)

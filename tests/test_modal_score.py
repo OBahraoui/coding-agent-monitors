@@ -26,4 +26,5 @@ def test_price_used_by_the_spending_stop_matches_the_cost_module(job) -> None:
 
 
 def test_timeout_covers_the_longest_planned_run_and_is_bounded(job) -> None:
-    assert 3 * 3600 <= job.TIMEOUT <= 4 * 3600
+    longest_hours, limit_hours = {"modal_score": (2.7, 4), "modal_train": (3.6, 5)}[job.__name__]
+    assert 1.1 * longest_hours * 3600 <= job.TIMEOUT <= limit_hours * 3600

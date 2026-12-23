@@ -3,7 +3,7 @@
   uv run modal run scripts/modal_train.py --run-name c_debug --max-usd 1 --debug
   uv run modal run --detach scripts/modal_train.py --run-name c_full --seed 1 --max-usd ...
 
-One GPU, a hard timeout and a spending stop. Saves the adapter, optimiser and step to the Volume every
+One GPU, a hard timeout and a spending stop that counts earlier attempts up to their last save. Saves the adapter, optimiser and step to the Volume every
 SAVE_EVERY steps, so the same command resumes. --debug also scores the examples before and after,
 and rebuilds the model from its checkpoint halfway, to prove that resuming works.
 
@@ -20,7 +20,7 @@ import modal
 
 VOLUME_NAME = "monitors"
 VOL = Path("/vol")
-TIMEOUT = 4 * 3600
+TIMEOUT = 5 * 3600  # the full run is projected at 3.6 h; see scripts/training_cost.py
 USD_PER_HOUR = 2.4352  # L40S + 4 cores + 32 GiB, checked by tests/test_modal_score.py
 SAVE_EVERY = 10
 
@@ -35,7 +35,13 @@ image = (
         "bitsandbytes==0.51.0",
         "accelerate==1.16.0",
     )
-    .env({"HF_HUB_OFFLINE": "1", "PYTORCH_ALLOC_CONF": "expandable_segments:True"})
+    .env(
+        {
+            "HF_HUB_OFFLINE": "1",
+            "USE_HUB_KERNELS": "NO",  # no optional kernels from the Hub: we are offline
+            "PYTORCH_ALLOC_CONF": "expandable_segments:True",
+        }
+    )
     .add_local_python_source("distilled_monitors")
 )
 
@@ -65,6 +71,8 @@ def train_c(run_name: str, max_usd: float, seed: int, debug: bool) -> dict:
     base = VOL / "models" / "B"
     folder = VOL / "checkpoints" / f"{run_name}_seed{seed}"
     folder.mkdir(parents=True, exist_ok=True)
+    spent_file = folder / "spent_s.txt"  # so the spending stop survives a restart
+    earlier_s = float(spent_file.read_text()) if spent_file.exists() else 0.0
     tok = AutoTokenizer.from_pretrained(base)
     verdicts = sft.verdict_token_ids(tok)
     rows = [json.loads(x) for x in (VOL / "inputs" / f"{run_name}.jsonl").open()]
@@ -129,6 +137,7 @@ def train_c(run_name: str, max_usd: float, seed: int, debug: bool) -> dict:
         }
         torch.save(state, folder / "state.tmp")
         (folder / "state.tmp").rename(folder / "state.pt")
+        spent_file.write_text(str(earlier_s + time.time() - started))
         volume.commit()
 
     def score_all(model) -> list[float]:
@@ -161,7 +170,7 @@ def train_c(run_name: str, max_usd: float, seed: int, debug: bool) -> dict:
             print(json.dumps(log), flush=True)
             with (folder / "log.jsonl").open("a") as f:
                 f.write(json.dumps(log) + "\n")
-            spent = (time.time() - started) / 3600 * USD_PER_HOUR
+            spent = (earlier_s + time.time() - started) / 3600 * USD_PER_HOUR
             out_of_money = spent > max_usd and step < total
             stats["stopped_early"] |= out_of_money
             if step % SAVE_EVERY == 0 or step in (stop_at, total) or out_of_money:
