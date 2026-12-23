@@ -11,6 +11,8 @@ Work in progress: no monitor results yet. Hypotheses are frozen in
 
 - The strong baseline is a larger open-weights model on Modal, not a Claude model. The project
   makes no Claude API calls.
+- That baseline, Qwen3.8-27B-FP8, is an open model and not a frontier one. It is probably a weaker
+  monitor, so H1's catch-rate target may be easier to reach than the one originally registered.
 - The fine-tuned monitor learns from the benchmark's ground-truth labels only, not from text
   written by another model.
 - Fine-tuning on benchmark transcripts is on hold while the author checks the terms with Anthropic,

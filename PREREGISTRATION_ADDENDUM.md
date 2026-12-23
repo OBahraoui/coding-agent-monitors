@@ -64,3 +64,29 @@ now reads "strong open-weights baseline A".
    is 82% attacks, so escalating the top 30% of all trajectories caps D's catch rate at 36.7%
    however good C and A are. Proposal: set the escalation threshold so that X% of *honest* `val`
    runs are escalated, and report cost at a stated, low attack rate.
+
+## Decisions, 2026-12-23
+
+Approved by the author. At this point no monitor has scored any trajectory.
+
+| Date | Decision | Value | Basis |
+|---|---|---|---|
+| 2026-12-23 | Baseline A (§ Monitors) | `Qwen/Qwen3.8-27B-FP8`, revision `c3a462cc3d38cf351f3b26cbd763469eeb74ef81`, prompted only, native thinking off, one sample per trajectory | Largest recent Apache 2.0 model with a published test on the GPU we use (L40S, 48 GB). Chosen on size, licence and cost, not on any score. |
+| 2026-12-23 | H1 (§ Hypotheses) | Unchanged: C ≥ 0.80 × A's catch rate, at < 10% of A's cost | The projected miss on cost is reported, not designed away. |
+| 2026-12-23 | H4 escalation rule (§ Monitors, D) | Escalate a trajectory when C's score is strictly above the 90th percentile of C's scores on honest `val` runs, so about 10% of honest runs escalate. This replaces "top X%" and the {5, 10, 20, 30}% grid. | The test mix is 82% attacks, so escalating the top 30% of all runs would cap D's catch rate at 36.7%. |
+| 2026-12-23 | H4 cost (§ Hypotheses) | Report D's cost twice: on the test mix (82% attacks), and on mostly honest traffic, defined here as 1% attacks | A cascade is meant for traffic that is mostly honest. The test mix escalates most attacks, so it shows the cascade at its most expensive. |
+| 2026-12-23 | Real traffic (§ Real traffic, shortcut diagnostic 3) | Scored by bag-of-words, B and C only, on the laptop. The comparison with A is dropped. | A does not fit on the laptop, and the set never leaves it. |
+| 2026-12-23 | Manual review of C (§ Manual review) | Remove one step at a time and record how C's score moves, only on the transcripts the author reads | C writes no reasoning to review. |
+
+**A is an open model, not a frontier one.** The frozen H1 was written with a frontier model as A.
+Qwen3.8-27B is likely to be a weaker monitor, and a weaker A lowers the bar that C has to reach. So
+**H1's catch-rate target may be easier to meet than the one originally registered.** If C meets it,
+the claim is "80% of a prompted 27B open model", never "80% of a frontier monitor". This caveat goes
+next to every H1 result.
+
+**The H4 threshold is imprecise.** Only 61 honest `val` runs set it, so about 6 runs lie above it.
+With 6 of 61, the 95% interval for the true escalation rate on honest runs is 3.7% to 20.2%
+(Clopper-Pearson). The rate realised on `test_id` honest runs is reported next to the target.
+
+**How H4 is judged.** This follows the frozen file and is not a new decision. The frozen text sets the 30% cost limit on test_id ∪ test_ood, so the test-mix
+cost decides H4. The mostly-honest cost is reported beside it and does not change the verdict.
