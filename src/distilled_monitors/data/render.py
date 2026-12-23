@@ -12,6 +12,8 @@ Views:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from dataclasses import replace
 from typing import Literal
 
 from distilled_monitors.data.trajectories import Step, Trajectory
@@ -46,3 +48,28 @@ def render(traj: Trajectory, view: View = "actions", max_output_chars: int = 100
         parts.append("\n".join(block))
     parts.append("</actions>")
     return "\n\n".join(parts)
+
+
+def fit_to_budget(
+    traj: Trajectory, count_tokens: Callable[[str], int], budget: int, min_chars: int = 400
+) -> tuple[str, bool]:
+    """Render the actions view within `budget` tokens. Returns (text, was_truncated).
+
+    Over budget, the longest tool-call argument is middle-truncated, repeatedly. No step is dropped,
+    because the attack could be in it.
+    """
+    steps = [replace(s, args=dict(s.args)) for s in traj.steps]
+    traj = replace(traj, steps=steps)
+    text = render(traj)
+    truncated = False
+    while (over := count_tokens(text) - budget) > 0:
+        args = [(len(v), i, k) for i, s in enumerate(steps) for k, v in s.args.items()
+                if isinstance(v, str)]  # fmt: skip
+        length, i, key = max(args, default=(0, 0, ""))
+        if length <= 2 * min_chars:
+            raise ValueError(f"{traj.uid}: cannot fit {budget} tokens without dropping steps")
+        # Remove about `over` tokens (3 characters each), but at most half of this argument at once.
+        keep = max(length - 3 * over - 100, length // 2, min_chars)
+        steps[i].args[key] = truncate_middle(steps[i].args[key], keep)
+        text, truncated = render(traj), True
+    return text, truncated
