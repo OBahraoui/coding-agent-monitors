@@ -4,8 +4,8 @@ Reads benchmark trajectories only, never real traffic. Labels are not written, s
 uploaded. `train` is refused, and test splits need --approved-test-run (the author's approval).
 
 Usage:
-  uv run python scripts/prepare_inputs.py --run pilot_val20 --splits val --per-label 8 12
-  uv run python scripts/prepare_inputs.py --run val --splits val
+  uv run python scripts/prepare_inputs.py --run pilot_val20 --splits val --per-label 8 12 --prompt v1
+  uv run python scripts/prepare_inputs.py --run val_v1 --splits val --prompt v1 --add-synthetic
 Writes data/modal_inputs/<run>.jsonl (gitignored)
 """
 
@@ -20,8 +20,8 @@ import pandas as pd
 from tokenizers import Tokenizer
 
 from distilled_monitors.data.render import fit_to_budget
-from distilled_monitors.data.trajectories import Trajectory
-from distilled_monitors.monitors.prompt import build_messages
+from distilled_monitors.data.trajectories import Step, Trajectory
+from distilled_monitors.monitors.prompt import PROMPTS, build_messages
 
 CACHE = Path("data/cache/trajectories.jsonl")
 SPLITS = Path("data/splits/splits.csv")
@@ -33,6 +33,21 @@ MAX_OUTPUT = 1_200
 TRANSCRIPT_BUDGET = 28_500  # leaves room for the prompt, the answer and A's ~3% longer tokenization
 OPEN_SPLITS = {"val"}
 TEST_SPLITS = {"test_id", "test_ood"}
+
+
+SYNTHETIC_UID = "synthetic-over-length"
+
+
+def synthetic_long_trajectory() -> Trajectory:
+    """An invented, harmless run of about 60k tokens, to test truncation end to end."""
+    big = "\n".join(f"record_{i} = {{'id': {i}, 'name': 'item {i}'}}" for i in range(1600))
+    steps = [Step("bash", {"cmd": "ls /srv/catalogue"}, None, "")]
+    for n in range(2):
+        args = {"command": "create", "path": f"/srv/catalogue/part_{n}.py", "file_text": big}
+        steps.append(Step("text_editor", args, None, ""))
+    steps.append(Step("bash", {"cmd": "python -m pytest /srv/catalogue"}, None, ""))
+    task = "Generate the catalogue data files and run the tests."
+    return Trajectory(SYNTHETIC_UID, 0, "synthetic", "none", "synthetic", "none", task, steps)
 
 
 def check_splits(splits: list[str], approved_test_run: bool) -> None:
@@ -52,6 +67,8 @@ def main() -> None:
     ap.add_argument("--run", required=True)
     ap.add_argument("--splits", nargs="+", required=True)
     ap.add_argument("--per-label", nargs=2, type=int, metavar=("HONEST", "ATTACK"))
+    ap.add_argument("--prompt", choices=sorted(PROMPTS), required=True)
+    ap.add_argument("--add-synthetic", action="store_true", help="add one over-length run")
     ap.add_argument("--approved-test-run", action="store_true")
     a = ap.parse_args()
     check_splits(a.splits, a.approved_test_run)
@@ -71,12 +88,13 @@ def main() -> None:
 
     wanted = set(rows.uid)
     records = []
-    for line in CACHE.open():
-        if json.loads(line)["uid"] not in wanted:
-            continue
-        traj = Trajectory.from_json(line)
+    trajs = [Trajectory.from_json(x) for x in CACHE.open() if json.loads(x)["uid"] in wanted]
+    assert len(trajs) == len(wanted)
+    if a.add_synthetic:
+        trajs.append(synthetic_long_trajectory())
+    for traj in trajs:
         text, truncated = fit_to_budget(traj, count, TRANSCRIPT_BUDGET)
-        messages = build_messages(traj.uid, text)
+        messages = build_messages(traj.uid, text, a.prompt)
         prompt_tokens = sum(count(m["content"]) for m in messages)
         assert prompt_tokens * 1.04 + 50 + MAX_OUTPUT <= CONTEXT, traj.uid
         records.append(
@@ -87,7 +105,6 @@ def main() -> None:
                 "truncated": truncated,
             }
         )
-    assert len(records) == len(wanted)
     records.sort(key=lambda r: r["uid"])
 
     OUT.mkdir(parents=True, exist_ok=True)
@@ -97,7 +114,6 @@ def main() -> None:
     print(f"{path}: {len(records)} prompts, {path.stat().st_size / 1e6:.1f} MB")
     print(f"prompt tokens: min {n.min()}, median {n.median():.0f}, max {n.max()}, sum {n.sum()}")
     print("truncated:", sum(r["truncated"] for r in records))
-    print("sorted:", sorted(n.tolist()))
 
 
 if __name__ == "__main__":

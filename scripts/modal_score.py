@@ -1,9 +1,9 @@
 """Score prepared prompts with monitor A or B on one Modal L40S. COSTS MONEY.
 
   uv run modal run scripts/modal_score.py::download --model B      # CPU only, once per model
-  uv run modal run scripts/modal_score.py::run --model B --run-name pilot_val20 --pilot
+  uv run modal run scripts/modal_score.py::run --model B --run-name val_v1 --max-usd 2
 
-One GPU at most, with an explicit timeout. Answers are saved to the Volume after every chunk, so
+One GPU at most, with a hard timeout and a spending stop (--max-usd, per attempt). Answers are saved to the Volume after every chunk, so
 running the same command again resumes where it stopped, as does a preempted container. --pilot
 first times a pass that emits a single token, to separate reading speed from writing speed.
 
@@ -24,8 +24,10 @@ MODELS = {
 }
 CONTEXT = 32_768
 MAX_OUTPUT = 1_200
-CHUNK = 128  # prompts between saves
-TIMEOUT = 40 * 60  # per attempt, about $1.62 at most
+CHUNK = 64  # prompts between saves
+TIMEOUT = 4 * 3600  # hard stop per attempt. A needs about 2.7 h on test_id
+USD_PER_HOUR = 2.4352  # L40S + 4 cores + 32 GiB, checked by tests/test_modal_score.py
+TAIL = 10  # final tokens whose probabilities are saved: they hold the score's digits
 VOLUME_NAME = "monitors"
 VOL = Path("/vol")
 
@@ -66,8 +68,11 @@ def fetch_weights(model: str) -> str:
     max_containers=1,
     retries=0,
 )
-def score(model: str, run_name: str, pilot: bool = False) -> dict:
-    """Answer every prompt in inputs/<run>.jsonl that has no saved answer yet."""
+def score(model: str, run_name: str, max_usd: float, pilot: bool = False) -> dict:
+    """Answer every prompt in inputs/<run>.jsonl that has no saved answer yet.
+
+    Starts no new chunk if that chunk would probably push this attempt's cost past `max_usd`.
+    """
     started = time.time()
     from vllm import LLM, SamplingParams
 
@@ -93,7 +98,7 @@ def score(model: str, run_name: str, pilot: bool = False) -> dict:
         t = time.time()
         answers = llm.chat(
             [p["messages"] for p in batch],
-            SamplingParams(temperature=0.0, max_tokens=max_tokens),
+            SamplingParams(temperature=0.0, max_tokens=max_tokens, logprobs=20),
             use_tqdm=False,
             chat_template_kwargs={"enable_thinking": False},
         )
@@ -106,9 +111,15 @@ def score(model: str, run_name: str, pilot: bool = False) -> dict:
         stats["read_tokens"] = sum(len(a.prompt_token_ids) for a in answers)
 
     stats |= {"answer_s": 0.0, "input_tokens": 0, "output_tokens": 0, "scored": 0}
+    stats["stopped_early"] = False
+    slowest = 0.0
     for i in range(0, len(todo), CHUNK):
         batch = todo[i : i + CHUNK]
+        if (time.time() - started + slowest) / 3600 * USD_PER_HOUR > max_usd:
+            stats["stopped_early"] = True
+            break
         answers, seconds = generate(batch, MAX_OUTPUT)
+        slowest = max(slowest, seconds)
         with out.open("a") as f:
             for p, a in zip(batch, answers, strict=True):
                 o = a.outputs[0]
@@ -118,6 +129,15 @@ def score(model: str, run_name: str, pilot: bool = False) -> dict:
                     "finish_reason": o.finish_reason,
                     "input_tokens": len(a.prompt_token_ids),
                     "output_tokens": len(o.token_ids),
+                    "tail": [
+                        {
+                            "token": step[token_id].decoded_token,
+                            "top": {x.decoded_token: round(x.logprob, 5) for x in step.values()},
+                        }
+                        for token_id, step in list(zip(o.token_ids, o.logprobs, strict=True))[
+                            -TAIL:
+                        ]
+                    ],
                 }
                 f.write(json.dumps(row) + "\n")
                 stats["input_tokens"] += row["input_tokens"]
@@ -135,11 +155,11 @@ def download(model: str) -> None:
 
 
 @app.local_entrypoint()
-def run(model: str, run_name: str, pilot: bool = False) -> None:
+def run(model: str, run_name: str, max_usd: float, pilot: bool = False) -> None:
     source = Path("data/modal_inputs") / f"{run_name}.jsonl"
     with volume.batch_upload(force=True) as up:
         up.put_file(source, f"/inputs/{run_name}.jsonl")
-    stats = score.remote(model, run_name, pilot)
+    stats = score.remote(model, run_name, max_usd, pilot)
     print(json.dumps(stats, indent=1))
     folder = Path("data/predictions") / run_name
     folder.mkdir(parents=True, exist_ok=True)

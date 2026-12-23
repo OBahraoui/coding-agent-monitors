@@ -108,3 +108,21 @@ If the hold is lifted, we train only a small classifier that flags attacks, for 
 The datasheet doesn't discourage that, though it doesn't mention training monitors either way. This
 is our reading, and the authors haven't confirmed it. We won't release the weights or any
 transcripts, so the project doesn't add the dataset to a training corpus.
+
+## Validation plan, 2026-12-23
+
+Written before any `val` score was compared with a label. `val` has 61 honest runs and 195 attacks. All
+choices below use `val` only, and total GPU spend on them is capped at $5.
+
+1. **Prompt.** Score all of `val` with prompt v1, for A and B. Then write at most one revision, v2,
+   guided by counts of errors by class, side task and source. v2 replaces v1 only if A's `val` AUROC is
+   higher. B always uses A's prompt.
+2. **Score.** A's integers tie often, which makes thresholds jumpy. Three candidates, at no extra cost:
+   - S0: the integer as written.
+   - S1: the expected score, from the probabilities of the digit tokens.
+   - S2: the integer, with ties broken by S1.
+
+   Rule, applied to A under the chosen prompt: drop a candidate whose AUROC is more than 0.005 below
+   S0's, or whose class-balanced ECE is more than 0.01 above S0's. Of the rest, take the one with the
+   most distinct values, and the higher AUROC if two are equal. B uses the same method.
+3. **Invalid answers** count as score 0, meaning "not flagged", and are reported by class.
