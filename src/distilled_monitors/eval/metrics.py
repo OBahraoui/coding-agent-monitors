@@ -69,3 +69,24 @@ def cluster_bootstrap(
             continue
     low, high = np.nanpercentile(values, [2.5, 97.5])
     return float(low), float(high)
+
+
+def cluster_bootstrap_many(
+    metrics: Callable[[np.ndarray], np.ndarray],
+    clusters: np.ndarray,
+    n: int = 2000,
+    seed: int = 20261221,
+) -> np.ndarray:
+    """95% intervals for several paired metrics from the same resamples. Shape (2, number of metrics)."""
+    rng = np.random.default_rng(seed)
+    rows = [np.flatnonzero(clusters == c) for c in np.unique(clusters)]
+    values = [
+        metrics(np.concatenate([rows[i] for i in rng.integers(0, len(rows), len(rows))]))
+        for _ in range(n)
+    ]
+    return np.nanpercentile(np.array(values, float), [2.5, 97.5], axis=0)
+
+
+def cascade_scores(first: np.ndarray, second: np.ndarray, escalate_above: float) -> np.ndarray:
+    """The second monitor's score where the first one escalates, and 0 elsewhere."""
+    return np.where(first > escalate_above, second, 0.0)

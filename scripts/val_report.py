@@ -62,10 +62,11 @@ def load_scores(run: str, model: str) -> pd.DataFrame:
     return df
 
 
-def bag_of_words(splits: pd.DataFrame) -> pd.DataFrame:
-    """Monitor 0 as pre-registered: trained on the capped `train` rows, scored on `val`."""
+def bag_of_words(splits: pd.DataFrame, score: tuple[str, ...] = ("val",)) -> pd.DataFrame:
+    """Monitor 0 as pre-registered: trained on the capped `train` rows, then scores other splits."""
     train = training_rows(splits)
-    want = set(train.uid) | set(splits[splits.split == "val"].uid)
+    rows = splits[splits.split.isin(score)]
+    want = set(train.uid) | set(rows.uid)
     text = {}
     for line in CACHE.open():
         t = Trajectory.from_json(line)
@@ -78,9 +79,8 @@ def bag_of_words(splits: pd.DataFrame) -> pd.DataFrame:
         LogisticRegression(max_iter=4000, C=4.0, class_weight="balanced"),
     )
     model.fit([text[u] for u in train.uid], train.label)
-    val = splits[splits.split == "val"]
-    p = model.predict_proba([text[u] for u in val.uid])[:, 1]
-    return pd.DataFrame({"uid": val.uid.to_numpy(), "S0": 100 * p, "problem": ""})
+    p = model.predict_proba([text[u] for u in rows.uid])[:, 1]
+    return pd.DataFrame({"uid": rows.uid.to_numpy(), "S0": 100 * p, "problem": ""})
 
 
 def metric_row(df: pd.DataFrame, column: str) -> dict:
