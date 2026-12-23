@@ -12,6 +12,13 @@ other paid provider is used. Ask before any run projected to cost more than $5.
 | 2026-12-21 | Day 1: data download, local analysis (no API or GPU use) | — | 0.00 | 0.00 |
 | 2026-12-21 | Day 1b: real-traffic build, scrubber, pre-registration freeze (local only) | — | 0.00 | 0.00 |
 | 2026-12-23 | Change of plan, cost projection (local only) | — | 0.00 | 0.00 |
+| 2026-12-23 | Weight downloads, A and B (CPU) | Modal | 0.03 | 0.03 |
+| 2026-12-23 | Pilot B, 20 val trajectories | Modal | 0.13 | 0.15 |
+| 2026-12-23 | Pilot A, first attempt: failed at engine start, nothing scored | Modal | 0.14 | 0.30 |
+| 2026-12-23 | Pilot A, 20 val trajectories | Modal | 0.31 | 0.60 |
+
+Modal amounts come from `modal billing report`, read minutes after the runs, so they may still rise a
+little. Volume storage did not appear in it yet. Running totals are rounded from unrounded amounts.
 
 ## Volume storage
 

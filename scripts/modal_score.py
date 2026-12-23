@@ -83,6 +83,7 @@ def score(model: str, run_name: str, pilot: bool = False) -> dict:
         model=str(VOL / "models" / model),
         max_model_len=CONTEXT,
         gpu_memory_utilization=0.92,
+        max_num_seqs=64,  # A fails to start at the default 256: its state cache holds 226
         enable_prefix_caching=False,  # keeps the timing honest: no prompt is read for free
         seed=0,
         **({"language_model_only": True} if model == "A" else {}),

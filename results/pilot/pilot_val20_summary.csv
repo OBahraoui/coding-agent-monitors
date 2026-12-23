@@ -1,0 +1,3 @@
+model,answers,invalid,distinct_scores,read_tok_per_s,write_tok_per_s,mean_output_tokens,max_input_tokens,load_s,total_s,est_usd
+A,20,0,8,2544,140,357,28162,186,468,0.317
+B,20,0,12,15011,225,218,27294,120,178,0.12

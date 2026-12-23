@@ -1,0 +1,10 @@
+monitor,split,usd,usd_per_1000_actions
+A,val,1.67,0.1987
+A,test_id,6.55,0.1925
+A,test_ood,1.25,0.1927
+B,val,0.44,0.0526
+B,test_id,1.64,0.0481
+B,test_ood,0.36,0.0546
+C (one token),val,0.26,0.0308
+C (one token),test_id,0.78,0.023
+C (one token),test_ood,0.2,0.0312
