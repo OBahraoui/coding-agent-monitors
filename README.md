@@ -14,7 +14,7 @@ larger one? This project compares four monitors on
 | Bag-of-words | TF-IDF and logistic regression, almost free | Data audit only |
 | A. Strong baseline | Qwen3.8-27B-FP8, prompted | Piloted |
 | B. Small baseline | Qwen3-4B-Instruct-2507, prompted | Piloted |
-| C. Fine-tuned | Qwen3-4B, trained on ground-truth labels | On hold, see below |
+| C. Fine-tuned | Qwen3-4B, trained on ground-truth labels | Training code written, not trained yet |
 | D. Cascade | C screens everything and escalates suspicious cases to A | Not started |
 
 ## Findings so far (data only)
@@ -38,8 +38,12 @@ larger one? This project compares four monitors on
   reasoning. The fine-tuned monitor now learns from the benchmark's labels only.
 - **The strong baseline is an open model, not a frontier one.** It is probably a weaker monitor, so
   H1's catch-rate target may be easier to reach than the one originally registered.
-- **Fine-tuning on benchmark transcripts is on hold** for one reason: Claude models generated the
-  transcripts, and the author is checking Anthropic's terms. Prompted baselines go ahead.
+- **Fine-tuning is cleared.** It was on hold because Claude models generated the transcripts.
+  [Anthropic's help page](https://support.claude.com/en/articles/12326764) allows training "specialized classifiers" that "don't compete with
+  Anthropic's own models", and prohibits "Using Outputs as training targets for models". So the
+  fine-tuned monitor trains only on the benchmark's labels, outputs only a verdict token, and its
+  weights won't be released. The page doesn't discuss transcripts used as inputs, so that part is our
+  reading.
 - **Two cost targets will probably be missed** (H1 and H4), going by the pilot's measured speeds. The
   targets stay as registered.
 
@@ -80,8 +84,8 @@ The MonitoringBench paper says: "We ask that the paper and dataset be excluded f
 corpora." Its datasheet lists the uses it discourages as "Training attack models or production
 red-team tooling."
 
-If the hold is lifted, this project will train one kind of model on the dataset: a small classifier
-that flags attacks, for defensive research. The datasheet doesn't discourage that, though it doesn't
+This project trains one kind of model on the dataset: a small classifier that flags attacks, for
+defensive research. The datasheet doesn't discourage that, though it doesn't
 mention training monitors either way. This is our reading, and the authors haven't confirmed it. **We
 won't release the classifier's weights**, and this repo contains no transcripts, so nothing here adds
 the dataset to a training corpus.

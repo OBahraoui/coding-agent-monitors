@@ -42,11 +42,10 @@ models or production red-team tooling". It doesn't mention training monitors eit
 train only a small defensive research classifier, and won't release its weights (README, "The dataset
 authors' request about training").
 
-**Training on these transcripts is on hold (2026-12-23)**, only because of Anthropic's terms. Claude
-models generated both arms, and Anthropic's usage policy doesn't allow training on Claude outputs
-without authorisation. The author is checking with Anthropic support. No fine-tuning on benchmark
-transcripts, including debug runs, happens before that is settled. Prompted baselines are not
-affected.
+**Training on these transcripts is cleared for monitor C only (2026-12-23).** Claude models generated both
+arms. [Anthropic's help page](https://support.claude.com/en/articles/12326764) allows training specialised classifiers that don't compete with
+Anthropic's models, and prohibits using outputs as training targets. C reads transcripts as input, and
+its only target is the benchmark label. The conditions are in PREREGISTRATION_ADDENDUM.md.
 
 ## Provenance
 

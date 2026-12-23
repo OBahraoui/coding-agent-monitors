@@ -35,3 +35,8 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+train = [
+    "peft>=0.22",
+    "torch>=2.14,<3",
+    "transformers>=5.27,<6",
+]

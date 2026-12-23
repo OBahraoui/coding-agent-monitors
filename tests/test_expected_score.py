@@ -32,3 +32,9 @@ def test_uncertainty_moves_the_score() -> None:
 def test_missing_digits_give_none() -> None:
     assert expected_score([]) is None
     assert expected_score([*HEAD, END]) is None
+
+
+def test_unicode_digits_are_not_scores() -> None:
+    second = {"token": "2", "top": {"2": math.log(0.9), "\u2082": math.log(0.1)}}
+    got = expected_score([*HEAD, tok("7", _7=1.0), second, END])
+    assert got == pytest.approx(0.9 * 72 + 0.1 * 7)

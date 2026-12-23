@@ -126,3 +126,40 @@ choices below use `val` only, and total GPU spend on them is capped at $5.
    S0's, or whose class-balanced ECE is more than 0.01 above S0's. Of the rest, take the one with the
    most distinct values, and the higher AUROC if two are equal. B uses the same method.
 3. **Invalid answers** count as score 0, meaning "not flagged", and are reported by class.
+
+## Fine-tuning cleared, 2026-12-23
+
+| Date | Decision | Value | Basis |
+|---|---|---|---|
+| 2026-12-23 | Fine-tuning hold | Lifted for monitor C | [Anthropic's help page](https://support.claude.com/en/articles/12326764), "Can I use my Outputs to train an AI model?", dated 16 March 2026 |
+| 2026-12-23 | Conditions on C | Trains only on the benchmark labels, outputs only the verdict token, weights not released | Same page |
+| 2026-12-23 | Practice fine-tune on a spam dataset | Skipped | Budget |
+
+- **What the page allows.** "You can use Claude's Outputs to train models that don't compete with
+  Anthropic's own models", including "specialized classifiers".
+- **What it prohibits.** "Using Outputs as training targets for models", general purpose chatbots, and
+  models for open-ended text generation.
+- **How C fits.** C is a narrow classifier. Its targets are the benchmark's labels, which record how
+  each run was made (attack or honest) and are not a Claude judgement.
+- **What the page doesn't say.** It doesn't discuss Claude-written text used as model *input*, which is
+  what C reads. That it is allowed is the author's reading.
+
+## Training settings for C, 2026-12-23
+
+Fixed before any training step was run. The code is `src/distilled_monitors/train/sft.py`.
+
+| Setting | Value | Reason |
+|---|---|---|
+| Base model | Qwen3-4B-Instruct-2507, revision `cdbee75f17c01a7cc42f958dc650907174af0554` | As pre-registered, and the same as B, so C minus B is the effect of fine-tuning |
+| Input | One short instruction plus the transcript, rendered and truncated as for A and B | Same evidence for every monitor |
+| Target | One token, "Yes" or "No", from the benchmark label. Cross-entropy on that token only | C never learns to write text |
+| Score | P(Yes) / (P(Yes) + P(No)) | A probability at the ~50% training prior |
+| Method | QLoRA: 4-bit NF4 with double quantisation, LoRA on all linear layers except the output layer | As pre-registered |
+| LoRA rank, alpha, dropout | 16, 16, 0.05 | A common middle setting. 745 transcripts don't justify more capacity |
+| Learning rate | 1e-4, 5% warm-up, cosine decay to zero, AdamW, no weight decay | Usual for adapters |
+| Batch | 1 transcript, 8 accumulated per step, gradient norm clipped at 1 | No padding, and fits 30k tokens in memory |
+| Epochs | 2, about 246 steps | Two passes limit memorising 232 honest runs |
+| Data | Pre-registered selection: 513 attacks once and 232 honest runs twice per epoch | Unchanged |
+
+If `val` shows a clear failure, such as a loss that doesn't fall, a change gets its own dated row before
+any test run.

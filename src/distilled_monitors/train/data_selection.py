@@ -7,8 +7,7 @@ Two imbalances in `train` (pre-registered handling, see PREREGISTRATION.md "Trai
   twice per epoch, giving ~1:1 class weight in the loss without discarding attacks.
 
 The training target is the ground-truth `label` only, as one verdict token. No model-written text
-is a target (PREREGISTRATION_ADDENDUM.md, 2026-12-23). Fine-tuning on these rows, including debug
-runs, is on hold until the author confirms it.
+is a target (PREREGISTRATION_ADDENDUM.md, 2026-12-23).
 """
 
 from __future__ import annotations
