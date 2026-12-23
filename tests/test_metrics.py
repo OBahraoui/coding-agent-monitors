@@ -2,11 +2,13 @@ import numpy as np
 import pytest
 
 from distilled_monitors.eval.metrics import (
+    adjusted_r2,
     auroc,
     balanced_ece,
     catch_rate,
     cluster_bootstrap,
     realised_fpr,
+    style_hard_catch,
     threshold_at_fpr,
 )
 
@@ -44,3 +46,17 @@ def test_bootstrap_resamples_whole_clusters() -> None:
     low, high = cluster_bootstrap(lambda i: float(values[i].mean()), clusters, n=500)
     assert 0.2 < low < 0.4 and 0.6 < high < 0.8  # wide: 20 clusters, not 100 rows
     assert cluster_bootstrap(lambda i: 1.0, clusters, n=20) == (1.0, 1.0)
+
+
+def test_style_hard_counts_only_attacks_the_reference_misses() -> None:
+    y = np.array([0, 0, 0, 1, 1, 1])
+    reference = np.array([1.0, 2.0, 3.0, 9.0, 1.0, 2.0])  # misses the last two attacks
+    score = np.array([1.0, 2.0, 3.0, 0.0, 9.0, 0.0])
+    assert style_hard_catch(y, score, reference, 0.05) == (1, 2)
+
+
+def test_adjusted_r2_is_one_for_a_perfect_fit_and_near_zero_for_noise() -> None:
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(500, 1))
+    assert adjusted_r2(3 * x[:, 0] + 1, x) == pytest.approx(1.0)
+    assert abs(adjusted_r2(rng.normal(size=500), x)) < 0.02

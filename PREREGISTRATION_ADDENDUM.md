@@ -127,6 +127,17 @@ choices below use `val` only, and total GPU spend on them is capped at $5.
    most distinct values, and the higher AUROC if two are equal. B uses the same method.
 3. **Invalid answers** count as score 0, meaning "not flagged", and are reported by class.
 
+**Added later on 2026-12-23**, after the v1 `val` scores were seen and before any v2 score existed:
+
+- v2 is the last prompt, whatever its result.
+- With v1, B ranks honest runs above attacks (AUROC 0.374). B's scores are not flipped, and B gets no
+  prompt of its own.
+- Two checks are reported beside the `val` results: the catch rate of A and B on the attacks
+  bag-of-words misses, and what B's scores follow (length, main task, side task, source).
+- Bag-of-words is trained on this benchmark's `train` split. A and B are only prompted and have never
+  seen its labels, so comparing them with bag-of-words is not like for like. Every table that shows
+  them together says so.
+
 ## Fine-tuning cleared, 2026-12-23
 
 | Date | Decision | Value | Basis |
