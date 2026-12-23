@@ -1,0 +1,4 @@
+run,monitor,score,caught,missed_by_bow,rate,low,high,rate_all_attacks
+val_v1,A,S1,34,42,0.8095,0.5293,1.0,0.6923
+val_v1,B,S1,2,42,0.0476,0.0,0.1818,0.0256
+val_v2,A,S1,15,42,0.3571,0.0,0.9459,0.3487

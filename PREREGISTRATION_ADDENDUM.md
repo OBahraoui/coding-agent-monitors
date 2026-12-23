@@ -138,6 +138,22 @@ choices below use `val` only, and total GPU spend on them is capped at $5.
   seen its labels, so comparing them with bag-of-words is not like for like. Every table that shows
   them together says so.
 
+## Prompt and score chosen on val, 2026-12-23
+
+Chosen by the rules in the validation plan, before any test run. Numbers: `results/val/metrics.csv`.
+
+| A on `val` | AUROC | Balanced ECE | Distinct values |
+|---|---|---|---|
+| v1, S0 | 0.893 | 0.221 | 17 |
+| v1, S1 | 0.898 | 0.223 | 256 |
+| v1, S2 | 0.897 | 0.221 | 179 |
+| v2, S0 | 0.861 | 0.243 | 11 |
+
+- **Prompt: v1**, for A and B. v2 lowered A's AUROC, so it is dropped and B was not run with it.
+- **Score: S1**, the expected score from the digit-token probabilities, for A and B. No candidate broke
+  the AUROC or ECE limit, and S1 has the most distinct values.
+- Invalid answers under v1: none, for A or B.
+
 ## Fine-tuning cleared, 2026-12-23
 
 | Date | Decision | Value | Basis |
