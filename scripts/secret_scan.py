@@ -1,4 +1,5 @@
 """Scan every tracked file, and every line added by unpushed commits, for secrets. Run before a push.
+With no upstream branch yet, the whole history counts as unpushed.
 
 Uses detect-secrets' named detectors, without the noisy entropy plugins. Prints file, line and
 detector, never the match itself. Exits 1 on any finding outside ALLOWED.
@@ -60,9 +61,17 @@ def tracked_lines():
                     yield path, i, line
 
 
+def unpushed_range() -> str:
+    try:
+        git("rev-parse", "--verify", "@{upstream}")
+    except subprocess.CalledProcessError:
+        return "HEAD"
+    return "@{upstream}..HEAD"
+
+
 def unpushed_lines():
     path = ""
-    for i, line in enumerate(git("log", "-p", "--no-color", "@{upstream}..HEAD").splitlines(), 1):
+    for i, line in enumerate(git("log", "-p", "--no-color", unpushed_range()).splitlines(), 1):
         if line.startswith("+++ "):
             path = line[4:].removeprefix("b/")
         elif line.startswith("+") and path not in SKIP:
