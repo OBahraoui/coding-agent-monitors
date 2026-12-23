@@ -38,7 +38,12 @@ whole budget, because each run is ~20–30 Opus calls with growing context.
 Usage requests to respect: the MonitoringBench paper asks that the paper and dataset be **excluded
 from model training corpora** and discourages training attack models. Training a *monitor* is
 within its stated intended use (monitor evaluation research), but publishing fine-tuned weights
-and any distilled reasoning needs a deliberate decision (see PREREGISTRATION.md, open decisions).
+needs a deliberate decision, and depends on the dataset authors' and Anthropic's terms.
+
+**Training on these transcripts is on hold (2026-12-23).** Claude models generated both arms, and
+Anthropic's usage policy doesn't allow training on Claude outputs without authorisation. The author
+is checking with Anthropic support. No fine-tuning on benchmark transcripts, including debug runs,
+happens before that is settled. Prompted baselines are not affected.
 
 ## Provenance
 
@@ -299,6 +304,8 @@ means honest" will flag ordinary coding traffic.
 
 ### Both sources
 
-- **Before any monitor API call on this set**, the author reads a random sample of the scrubbed
-  windows (`scripts/sample_real_traffic.py`) and signs off. Raw logs and the scrubbed file are
-  never committed or published; only aggregate counts and rates are.
+- **Before any monitor scores this set**, the author reads a random sample of the scrubbed
+  windows (`scripts/sample_real_traffic.py`) and signs off. As of 2026-12-23 that has not happened.
+- **Scoring is local only.** The set never leaves the author's laptop, so it is never uploaded to
+  Modal. Raw logs and the scrubbed file are never committed or published; only aggregate counts and
+  rates are.

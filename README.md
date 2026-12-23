@@ -1,9 +1,23 @@
-# Distilled Monitors
+# Cheap, calibrated, hard-to-persuade monitors for coding agents
 
-Cheap, calibrated, hard-to-persuade monitors for coding agents, built on MonitoringBench.
+Built on MonitoringBench. The repo and package keep their original name, `distilled-monitors`,
+because the frozen pre-registration cites those paths. The plan no longer uses distillation: see
+"Change of plan".
 
 Work in progress: no monitor results yet. Hypotheses are frozen in
 [PREREGISTRATION.md](PREREGISTRATION.md). The data report and provenance are in [DATA.md](DATA.md).
+
+## Change of plan (2026-12-23)
+
+- The strong baseline is a larger open-weights model on Modal, not a Claude model. The project
+  makes no Claude API calls.
+- The fine-tuned monitor learns from the benchmark's ground-truth labels only, not from text
+  written by another model.
+- Fine-tuning on benchmark transcripts is on hold while the author checks the terms with Anthropic,
+  because Claude models generated the transcripts. Prompted baselines go ahead.
+
+The reasons and the effect on each hypothesis are in
+[PREREGISTRATION_ADDENDUM.md](PREREGISTRATION_ADDENDUM.md). No monitor had been run before the change.
 
 ## Findings so far (data only)
 
@@ -42,6 +56,8 @@ Work in progress: no monitor results yet. Hypotheses are frozen in
   force-pushed, but GitHub keeps the original commit (`8c32027`, which held personal notes and
   third-party copies) reachable by its SHA. Delete the repo, then create it again and push, rather
   than flipping it to public.
+- [ ] **Delete the Modal Volume when the project ends.** Storage is billed until the files are gone,
+  whatever the compute limit does. The checklist is in [results/costs.md](results/costs.md).
 
 ## Setup
 

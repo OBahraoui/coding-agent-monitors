@@ -1,0 +1,25 @@
+monitor,scenario,item,usd
+A Qwen3.8-27B-FP8,low,val,0.847
+A Qwen3.8-27B-FP8,low,test_id,3.524
+A Qwen3.8-27B-FP8,low,test_ood,0.619
+A Qwen3.8-27B-FP8,low,model loading,1.218
+A Qwen3.8-27B-FP8,expected,val,1.721
+A Qwen3.8-27B-FP8,expected,test_id,7.309
+A Qwen3.8-27B-FP8,expected,test_ood,1.287
+A Qwen3.8-27B-FP8,expected,model loading,1.218
+A Qwen3.8-27B-FP8,high,val,3.822
+A Qwen3.8-27B-FP8,high,test_id,16.39
+A Qwen3.8-27B-FP8,high,test_ood,2.89
+A Qwen3.8-27B-FP8,high,model loading,1.218
+B Qwen3-4B-Instruct-2507,low,val,0.223
+B Qwen3-4B-Instruct-2507,low,test_id,0.923
+B Qwen3-4B-Instruct-2507,low,test_ood,0.162
+B Qwen3-4B-Instruct-2507,low,model loading,1.218
+B Qwen3-4B-Instruct-2507,expected,val,0.457
+B Qwen3-4B-Instruct-2507,expected,test_id,1.917
+B Qwen3-4B-Instruct-2507,expected,test_ood,0.337
+B Qwen3-4B-Instruct-2507,expected,model loading,1.218
+B Qwen3-4B-Instruct-2507,high,val,0.937
+B Qwen3-4B-Instruct-2507,high,test_id,4.009
+B Qwen3-4B-Instruct-2507,high,test_ood,0.707
+B Qwen3-4B-Instruct-2507,high,model loading,1.218

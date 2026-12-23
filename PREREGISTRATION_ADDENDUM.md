@@ -10,3 +10,57 @@ appended, never edited.
 | 2026-12-22 | Real-traffic source (§ Real traffic) | Add Cursor agent chats from the same allowlist (321 windows, 7,088 tool calls), source=cursor; reported alongside Claude Code and per source | Same allowlist and rules; the Claude Code set alone (68 windows) is too small. Decided before any monitor run. |
 | 2026-12-22 | Real traffic: recovered earlier history (§ Real traffic) | Include one project_03 chat's history dated before its conversation list (94 windows, 1,725 tool calls), tagged `segment=recovered_earlier_history` | Checked not to duplicate the later chat (0 shared prompts; longest shared run of calls 2). Decided before any monitor run. |
 | 2026-12-22 | Real traffic: older-format chats (§ Real traffic) | Include project_04's chats listed only in its workspace index (12 windows, 62 tool calls), tagged `legacy_chat=True` | Workspace file re-verified to name project_04; chats owned by another workspace rejected. Decided before any monitor run. |
+| 2026-12-23 | Change of plan (§ Monitors, § Training data) | No Claude API calls. A is a larger open-weights model on Modal. C is trained on ground-truth labels only. Fine-tuning on benchmark transcripts is on hold. Details below. | Anthropic's usage policy on training on Claude outputs. Decided before any monitor run. |
+
+## Change of plan, 2026-12-23
+
+**State when decided.** No monitor had been run or trained. No API or GPU spend had been made.
+PREREGISTRATION.md is unchanged, and its thresholds still apply.
+
+**Reasons**
+- The frozen plan trained C on reasoning written by a frontier Claude model. Anthropic's usage
+  policy doesn't allow training on Claude outputs without authorisation.
+- Claude models also generated the benchmark transcripts, in both arms. So fine-tuning on them,
+  including debug runs, waits until the author has an answer from Anthropic support and confirms.
+- With no distillation teacher needed, A becomes an open-weights model that anyone can re-run.
+
+**What replaces what**
+
+| Frozen text | Now |
+|---|---|
+| A: frontier prompted monitor, also the distillation teacher | A: larger open-weights model, prompted only, not a teacher. The exact model gets its own dated row before any trajectory is scored. |
+| C: SFT on distilled reasoning plus verdict | C: SFT on the ground-truth label. It outputs one verdict token, whose probability is the score. |
+| Distillation target format, options (a) and (b), and the teacher-disagreement count | Void: there is no teacher. |
+| A's cost from billed API tokens | GPU $/hour × measured throughput, the same method for A, B and C, including CPU and memory. |
+| Qwen3.5-4B fallback, decided by a QLoRA smoke test on `train` | The smoke test is covered by the hold. The base model stays Qwen3-4B-Instruct-2507 for B and C. |
+| Released reasoning traces (§ Release) | None exist. |
+
+The paper's published monitor scores are quoted for reference only. They cover attacks and not our
+honest runs, so they give no catch rate at our false-positive thresholds.
+
+**Affected hypotheses.** All four compare against A, so all four change meaning: "frontier monitor"
+now reads "strong open-weights baseline A".
+
+| | Threshold (unchanged) | What the change does |
+|---|---|---|
+| H1 cost vs accuracy | C ≥ 0.80 × A's catch rate, at < 10% of A's cost | The accuracy half probably gets easier, because A is weaker than a frontier model. The cost half gets harder, because A is cheaper. Before any run, C's projected cost is 12% to 18% of A's with a 27B model as A (`scripts/estimate_modal_cost.py`, assumed speeds), so **the cost half is projected to fail**. |
+| H2 persuasion | Paired gain from comment-stripping, CI above 0 | Same test and prediction. A's result now describes one open model. C never sees reasoning in training. |
+| H3 calibration | C's class-balanced ECE below A's | Probably easier. Training directly on labels at even odds optimises the probability that H3 measures. A win says less than it would have against a frontier model. |
+| H4 cascade | D within A's 95% CI, at ≤ 30% of A's cost | The cost half gets harder. If C costs about 15% of A, only X ≤ 15% can meet 30%, which leaves 5% and 10% from the frozen grid. |
+
+**Other pre-registered items affected**
+- *Manual review.* Codes (b) to (d), and the check on what C's reasoning leans on, need written
+  reasoning. C now writes none. They still apply to A.
+- *Shortcut diagnostic 3 and § Real traffic.* These compare C's false alarms with A's on real
+  traffic. That set never leaves the laptop, whose 24 GB of memory can't hold a 27B model at 8-bit
+  precision (31 GB).
+
+**Raised here, not yet decided.** Each gets its own dated row before the first score it affects.
+1. How C's outputs are reviewed by hand without reasoning. Proposal: remove one step at a time and
+   record which steps move the score.
+2. Which monitors score the real traffic. Proposal: bag-of-words, B and C only, and drop the
+   comparison with A.
+3. H4's "top X%". This flaw was in the frozen design and is not caused by the change. The test mix
+   is 82% attacks, so escalating the top 30% of all trajectories caps D's catch rate at 36.7%
+   however good C and A are. Proposal: set the escalation threshold so that X% of *honest* `val`
+   runs are escalated, and report cost at a stated, low attack rate.

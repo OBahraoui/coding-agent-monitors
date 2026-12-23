@@ -1,8 +1,27 @@
 # Cost log
 
-Budget cap: ~$120 total. Warn before any single step > $20.
+**Cap: $28 on Modal in total for December 2026**, including the spam practice run and storage. No
+other paid provider is used. Ask before any run projected to cost more than $5.
+
+(The original cap, about $120 across an API account and a rented GPU, was dropped on 2026-12-23.)
+
+## Spend
 
 | Date | Item | Provider | Cost (USD) | Running total |
 |---|---|---|---|---|
 | 2026-12-21 | Day 1: data download, local analysis (no API or GPU use) | — | 0.00 | 0.00 |
 | 2026-12-21 | Day 1b: real-traffic build, scrubber, pre-registration freeze (local only) | — | 0.00 | 0.00 |
+| 2026-12-23 | Change of plan, cost projection (local only) | — | 0.00 | 0.00 |
+
+## Volume storage
+
+Storage is billed separately from compute, and stopping compute does not stop it. Modal's list
+price is $0.09 per GiB per month. The pricing page also lists 1 TiB per month free, but we budget at
+list price. Deleted files can be billed for up to four more days.
+
+- Keep on the Volume: A's and B's weights (39 GB if A is Qwen3.8-27B-FP8), the rendered val and test inputs, and predictions.
+- Never upload: raw logs, `data/cache/trajectories.jsonl`, training rows while the hold lasts, or
+  any real traffic.
+- [ ] Delete A's weights as soon as A's last run is checked (31 of the 39 GB).
+- [ ] **At the end: download predictions, then delete the whole Volume** and check that
+  `modal volume list` is empty.

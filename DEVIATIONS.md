@@ -27,3 +27,14 @@ The freeze commit was rewritten to remove personal notes and copies of third-par
 papers and posts; one post contained an example API key. The original commit was `8c32027`, the
 rewritten one is `39cde3b`, and `PREREGISTRATION.md` is byte-identical in both (README,
 "Pre-registration record").
+
+## 3. No Claude models, and no distillation (2026-12-23)
+
+- **What changed.** Monitor A is a larger open-weights model instead of a frontier API model.
+  Monitor C is trained on ground-truth labels instead of distilled frontier reasoning. Fine-tuning
+  on benchmark transcripts is on hold.
+- **Why.** Anthropic's usage policy doesn't allow training on Claude outputs without authorisation.
+- **When.** Before any monitor was run or trained, and before any result was seen.
+- **Impact on results.** The hypothesis thresholds stay as frozen, but "frontier monitor" now means
+  a weaker model, so H1 to H4 no longer say anything about frontier models. Details for each
+  hypothesis are in PREREGISTRATION_ADDENDUM.md, "Change of plan, 2026-12-23".

@@ -16,8 +16,9 @@ data/real_traffic/include_projects.txt are read (one folder name per line, e.g. 
 refuses to run (fail closed). This repo's own sessions are never included. Episodes must have
 prompts timestamped before CUTOFF, and windows must have >= 3 tool calls.
 
-Nothing here sends data anywhere. Before any monitor API call on this set, the author reads a
-random sample of the scrubbed file (scripts/sample_real_traffic.py) and signs off.
+Nothing here sends data anywhere, and this set never leaves the laptop: monitors score it locally
+only. Before any monitor scores it, the author reads a random sample of the scrubbed file
+(scripts/sample_real_traffic.py) and signs off.
 """
 
 from __future__ import annotations

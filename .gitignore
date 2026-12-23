@@ -15,3 +15,7 @@ data/real_traffic/
 # local only: personal project instructions and third-party reference copies
 CLAUDE.md
 docs/
+
+# credentials
+.env
+.env.*
