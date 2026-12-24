@@ -157,8 +157,9 @@ transcripts, before C existed. It assumed C would read as fast as B did there.
   missed.
 
 Reasons, and the effect on each hypothesis, are in
-[PREREGISTRATION_ADDENDUM.md](PREREGISTRATION_ADDENDUM.md). The repo keeps its original name,
-`distilled-monitors`, because the frozen pre-registration cites those paths.
+[PREREGISTRATION_ADDENDUM.md](PREREGISTRATION_ADDENDUM.md). This project was first called
+`distilled-monitors`, and the Python package keeps that name because the frozen pre-registration
+cites it.
 
 ## Pre-registration record
 
