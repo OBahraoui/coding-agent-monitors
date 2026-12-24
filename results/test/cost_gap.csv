@@ -1,0 +1,11 @@
+quantity,case,value
+C's cost as a share of A,"projection from the pilot, with model loading",0.1256
+C's cost as a share of A,"projection after C's debug run, with model loading",0.2115
+C's cost as a share of A,"pilot speeds, answering time only",0.1001
+C's cost as a share of A,"C at its measured speed, A at its pilot speed",0.2364
+C's cost as a share of A,both at their measured speeds,0.2808
+C's cost as a share of A,"if C had run at the assumed speed, A as measured",0.1189
+"C, input tokens per second",assumed,15011.0
+"C, input tokens per second",measured,6357.0321
+"A, hours to answer the test sets",at pilot speed,2.8013
+"A, hours to answer the test sets",measured,2.3584

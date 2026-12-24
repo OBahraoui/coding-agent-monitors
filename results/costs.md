@@ -28,7 +28,11 @@ provider is used. The spam practice run was skipped to save budget. Ask before a
 | 2026-12-24 | C on both test sets (1,403 transcripts) | Modal | 1.63 | 23.51 |
 
 Modal amounts come from `modal billing report`, read minutes after the runs, so they may still rise a
-little. Volume storage did not appear in it yet. Running totals are rounded from unrounded amounts.
+little. Running totals are rounded from unrounded amounts.
+
+**Checked again on 2026-12-24 at 09:42 UTC: $23.52 billed, with no line for storage.** The Volume held
+about 37 GiB for less than a day and was deleted that morning. At list price, with up to four more days
+billed after deletion, storage adds at most about $0.60, so the total is about $24.
 
 ## Projection after the debug run
 
@@ -44,6 +48,6 @@ list price. Deleted files can be billed for up to four more days.
 
 - Keep on the Volume: A's and B's weights (39 GB if A is Qwen3.8-27B-FP8), the rendered val and test inputs, and predictions.
 - Never upload: raw logs, `data/cache/trajectories.jsonl`, or any real traffic.
-- [ ] Delete A's weights as soon as A's last run is checked (31 of the 39 GB).
-- [ ] **At the end: download predictions, then delete the whole Volume** and check that
-  `modal volume list` is empty.
+- [x] **2026-12-24: whole Volume deleted,** including A's weights, after checking that the predictions,
+  inputs and checkpoints matched local copies byte for byte. `modal volume list` is empty.
+- H2 would need A's and B's weights again. Downloading them cost about $0.03.
