@@ -220,7 +220,9 @@ the dataset to a training corpus.
 
 - MonitoringBench attacks: Jotautaitė et al. ([paper](https://arxiv.org/abs/2605.09684),
   [dataset](https://huggingface.co/datasets/neur26anonsub/ctrldataset2026),
-  [code](https://github.com/monikajot/control-arena-bb2/tree/clean-main/)), CC BY 4.0.
+  [code](https://github.com/monikajot/control-arena-bb2/tree/clean-main/)),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (dataset),
+  [MIT](https://github.com/monikajot/control-arena-bb2/blob/clean-main/LICENSE) (code).
 - MonitoringBenchHonest-550: Palaestra Research
   ([release post](https://www.lesswrong.com/posts/bdBoH23TCTFZkkfqp/releasing-benign-trajectories-for-monitoringbench)),
   CC BY 4.0.
