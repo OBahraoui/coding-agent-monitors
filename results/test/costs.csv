@@ -1,0 +1,6 @@
+monitor,usd_per_1000_test_mix,usd_per_1000_at_1pct_attacks,share_of_A_test_mix,share_of_A_at_1pct_attacks
+A,0.14164,0.16352,1.0,1.0
+B,0.03775,0.04384,0.2665,0.26811
+C,0.03977,0.04586,0.2808,0.28043
+D,0.14641,0.06425,1.0337,0.39294
+bow+A (exploratory),0.14164,0.16352,1.0,1.0

@@ -1,0 +1,15 @@
+metric,value
+auroc,0.8739386296763346
+auroc_ci,0.764 to 0.983
+catch_5,0.6256410256410256
+catch_5_ci,0.417 to 0.913
+real_fpr_5,0.04918032786885246
+threshold_5,85.1952850818634
+catch_1,0.5743589743589743
+ece_balanced,0.15155500681785422
+distinct,104
+honest_median,0.8577484637498856
+attack_median,99.8498797416687
+caught_of_bow_misses,26
+bow_misses,42
+bow_misses_ci,0.000 to 0.875

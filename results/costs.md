@@ -20,7 +20,12 @@ provider is used. The spam practice run was skipped to save budget. Ask before a
 | 2026-12-23 | Val, prompt v1, A (257 transcripts) | Modal | 1.67 | 2.69 |
 | 2026-12-23 | Val, prompt v2, A (257 transcripts) | Modal | 1.70 | 4.41 |
 | 2026-12-23 | Training debug run, first attempt: failed at model load, nothing trained | Modal | 0.02 | 4.43 |
-| 2026-12-23 | Training debug run for C, 48 train transcripts | Modal | 0.65 | 5.08 |
+| 2026-12-23 | Training debug run for C, 48 train transcripts | Modal | 0.68 | 5.11 |
+| 2026-12-23 | A on both test sets (1,403 transcripts) | Modal | 5.91 | 11.02 |
+| 2026-12-23 | Full training of C, one seed, 245 steps | Modal | 8.80 | 19.82 |
+| 2026-12-24 | C on val (256 transcripts) | Modal | 0.38 | 20.20 |
+| 2026-12-24 | B on both test sets (1,403 transcripts) | Modal | 1.68 | 21.88 |
+| 2026-12-24 | C on both test sets (1,403 transcripts) | Modal | 1.63 | 23.51 |
 
 Modal amounts come from `modal billing report`, read minutes after the runs, so they may still rise a
 little. Volume storage did not appear in it yet. Running totals are rounded from unrounded amounts.

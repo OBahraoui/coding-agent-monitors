@@ -1,0 +1,14 @@
+metric,value,low,high
+"H1 C/A catch ratio, test_ood",0.9312,0.6931,1.12
+"H1 C/A catch ratio, test_id",1.1142,0.8069,1.4467
+"H1 C/A catch ratio, hard (refined)",1.0744,0.7712,1.4318
+"H3 balanced ECE, C minus A",-0.0288,-0.0702,0.0023
+H3 secondary: after Platt scaling on val,-0.0474,-0.0763,-0.0106
+"H4 catch at 5%, D minus A",0.0742,-0.0389,0.2181
+"H1 C cost as a share of A, test mix",0.2808,,
+"H4 D cost as a share of A, test mix (decides)",1.0337,,
+"H4 D cost as a share of A, 1% attacks",0.3929,,
+H4 escalated share of honest test runs,0.1012,,
+H4 escalated share of attacks,0.8874,,
+"H3 secondary: ECE at the natural mix, A",0.0856,,
+"H3 secondary: ECE at the natural mix, C",0.089,,
