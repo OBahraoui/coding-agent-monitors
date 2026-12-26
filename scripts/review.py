@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import secrets
 from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -18,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 FOLDER = Path("data/review")
 PORT = 8765
+NOISE = 0.5  # largest rounding difference seen in scripts/check_local_c.py
 FIELDS = ["id", "monitor", "uid", "outcome", "code", "note"]
 CODES = {
     "A": {
@@ -103,6 +105,11 @@ def index_page(items: list[dict], notes: dict, nonce: str) -> str:
     return shell("Outputs to read", body, nonce)
 
 
+def log_odds(p: float) -> float:
+    p = min(max(p, 1e-7), 1 - 1e-7)
+    return math.log(p / (1 - p))
+
+
 def step_effects(item: dict, removals: dict) -> tuple[str, dict[int, str]]:
     """For C: what the score becomes without each step. Returns (summary, label by step)."""
     r = removals.get(item["uid"])
@@ -110,18 +117,19 @@ def step_effects(item: dict, removals: dict) -> tuple[str, dict[int, str]]:
         return "", {}
     if not r:
         return "<p class=muted>Step removal has not been run for this one yet.</p>", {}
-    labels, base = {}, r["full"]
+    base, labels, moves = r["full"], {}, {}
     for i, score in enumerate(r["without"]):
-        change = 100 * (score - base)
-        colour = "--down" if change < 0 else "--up"
-        labels[i] = (f"<svg class=bar width={max(1, abs(change)):.0f} height=10><rect width=100% "
-                     f"height=10 fill='var({colour})'/></svg>without it: {100 * score:.0f} "
-                     f"({change:+.0f})")  # fmt: skip
-    top = sorted(labels, key=lambda i: -abs(r["without"][i] - base))[:5]
+        moves[i] = move = log_odds(score) - log_odds(base)
+        colour = "--down" if move < 0 else "--up"
+        labels[i] = (f"<svg class=bar width={min(160, 1 + 12 * abs(move)):.0f} height=10><rect "
+                     f"width=100% height=10 fill='var({colour})'/></svg>score without it: "
+                     f"{100 * score:.1f} (evidence {move:+.1f})")  # fmt: skip
+    top = sorted(moves, key=lambda i: -abs(moves[i]))[:5]
     links = "".join(f"<li><a href='#s{i + 1}'>Step {i + 1}</a> {labels[i]}" for i in top)
-    return (f"<h2>Steps that move C's score most</h2><p class=muted>C's score on this laptop with every "
-            f"step: {100 * base:.0f}. Orange: the score falls without the step, so the step raised "
-            f"suspicion. Blue: it rises.</p><ol>{links}</ol>"), labels  # fmt: skip
+    return (f"<h2>Steps that move C most</h2><p class=muted>C's score on this laptop with every step: "
+            f"{100 * base:.1f}. Many of C's scores are pinned near 0 or 100, so the bars show the change "
+            f"in evidence (log-odds). Orange: suspicion falls without the step, so the step raised it. "
+            f"Blue: suspicion rises. Treat changes under {NOISE} as rounding.</p><ol>{links}</ol>"), labels  # fmt: skip
 
 
 def item_page(

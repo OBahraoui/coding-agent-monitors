@@ -20,6 +20,7 @@ INPUTS = Path("data/modal_inputs/val_c.jsonl")
 GPU = Path("data/predictions/val_c/C_c_full_seed0.jsonl")
 OUT = Path("results/val/local_c_check.csv")
 HEADER = "uid,tokens,seconds,p_gpu,p_mac\n"
+THRESHOLDS = Path("results/val/c_thresholds.json")
 
 
 def choose(rows: list[dict], gpu: dict[str, float], n: int) -> list[dict]:
@@ -58,6 +59,10 @@ def main(n: int) -> None:
     gap = (t.p_gpu - t.p_mac).abs()
     print(f"{len(t)} transcripts, largest gap {gap.max():.4f}, median gap {gap.median():.5f}, "
           f"{t.tokens.sum() / t.seconds.sum():.0f} tokens per second")  # fmt: skip
+    for name, cut in json.loads(THRESHOLDS.read_text()).items():
+        cut = round(cut / 100, 6)  # as rounded in the file: some scores sit exactly on a threshold
+        flips = ((t.p_gpu > cut) != (t.p_mac > cut)).sum()
+        print(f"{name}: {flips} of {len(t)} fall on the other side of it on the Mac")
 
 
 if __name__ == "__main__":

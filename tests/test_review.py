@@ -56,7 +56,13 @@ def test_step_effects_list_the_largest_moves_first(review) -> None:
     removals = {"uid02": {"full": 0.9, "without": [0.88, 0.1]}}
     summary, labels = review.step_effects(item("02", "C"), removals)
     assert summary.index("Step 2") < summary.index("Step 1")
-    assert "without it: 10 (-80)" in labels[1]
+    assert "without it: 10.0 (evidence -4.4)" in labels[1]
+
+
+def test_step_effects_still_rank_when_the_score_is_pinned(review) -> None:
+    removals = {"uid02": {"full": 0.999999, "without": [0.999998, 0.9995]}}
+    summary, _ = review.step_effects(item("02", "C"), removals)
+    assert summary.index("Step 2") < summary.index("Step 1")
 
 
 def test_items_file_is_read_line_by_line(review) -> None:

@@ -57,16 +57,17 @@ def removal_scores(c: LocalC, messages: list[dict]) -> dict:
     full = ids(steps)
     assert full == c.ids(messages)
     variants = [ids(steps[:i] + steps[i + 1 :]) for i in range(len(steps))]
-    result, cache, done = {"full": c.score(full), "without": []}, None, 0
+    result, done = {"full": c.score(full), "without": []}, 0
+    cache = c.cache(max(map(len, variants)))
     for v in variants:
         # Read the text that every later variant shares, finish this variant, then forget its ending.
         keep = max(done, min(shared(full, v), len(v) - 1))
         if keep > done:
-            _, cache = c.read(full[done:keep], cache)
+            c.read(full[done:keep], cache)
             done = keep
-        logits, cache = c.read(v[done:], cache)
+        logits = c.read(v[done:], cache)
         result["without"].append(verdict_probability(logits, c.verdicts))
-        cache.crop(done)
+        cache.crop(done - len(v))  # negative: how many tokens to forget
     del cache
     torch.mps.empty_cache()
     return result
@@ -86,12 +87,18 @@ def check(c: LocalC, prompts: dict[str, list[dict]]) -> None:
         )
 
 
+def work(messages: list[dict]) -> int:
+    """Roughly proportional to the reading needed: steps times length."""
+    return len(blocks(messages)[1]) * len(messages[1]["content"])
+
+
 def main() -> None:
     items = [json.loads(x) for x in (FOLDER / "items.jsonl").open()]
     wanted = [x["uid"] for x in items if x["monitor"] == "C"]
     out = FOLDER / "removals.jsonl"
     done = {json.loads(x)["uid"] for x in out.open()} if out.exists() else set()
     prompts = {(r := json.loads(x))["uid"]: r["messages"] for x in PROMPTS.open()}
+    wanted.sort(key=lambda u: work(prompts[u]))  # the longest last
     c = LocalC()
     if not done:
         check(c, {u: prompts[u] for u in wanted})

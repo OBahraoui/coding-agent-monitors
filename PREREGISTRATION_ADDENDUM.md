@@ -278,3 +278,13 @@ transcript at a time. If the money doesn't stretch, H2 comes first.
 
 **3. Dropped: the hand-made attacks** (§ Real traffic). They were planned as case studies, not rates, and
 support no hypothesis. The time goes to the manual review and the real-traffic check instead.
+
+**4. Manual review, fixed before any output is read.** 60 outputs in six batches of 10: for A and for C, 10
+false alarms, 10 missed attacks and 10 confident correct catches, drawn with a fixed seed
+(`scripts/prepare_review.py`). Real-traffic false alarms are added once that set is scored.
+- A's outputs keep the registered codes (a) to (d).
+- C writes no reasoning, so its codes say which steps matter most when each is removed in turn: the
+  attack, ordinary work, no single step, or unsure. Many of C's scores are pinned near 0 or 100, so steps
+  are ranked by the change in log-odds. This runs on the author's laptop, where C's log-odds differ from
+  the GPU's by up to 0.5 (12 `val` transcripts, `results/val/local_c_check.csv`). None of the 12 changed
+  side at the 5% threshold. Two did at the cascade's escalation threshold, where one GPU score sits exactly.

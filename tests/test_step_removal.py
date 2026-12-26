@@ -37,15 +37,20 @@ class FakeC:
 
     class Cache(list):
         def crop(self, n: int) -> None:
+            assert n < 0  # as transformers requires
             del self[n:]
 
     def ids(self, messages: list[dict]) -> list[int]:
         return [ord(ch) for m in messages for ch in m["content"]]
 
-    def read(self, ids: list[int], cache=None):
-        cache = cache if cache is not None else self.Cache()
+    def cache(self, size: int) -> list[int]:
+        self.size = size
+        return self.Cache()
+
+    def read(self, ids: list[int], cache: list[int]) -> list[int]:
         cache.extend(ids)
-        return list(cache), cache
+        assert len(cache) <= self.size
+        return list(cache)
 
     def score(self, ids: list[int]) -> float:
         return float(hash(tuple(ids)))
