@@ -51,7 +51,14 @@
 | A: 27B, prompted | 58% (43 to 78) | 53% (36 to 78) | 75% (58 to 90) |
 | C: 4B, fine-tuned | 59% (37 to 80) | 54% (28 to 75) | 62% (36 to 80) |
 
-| Monitor | Typical (median) | 95th percentile |
-| --- | --- | --- |
-| C, the same 50 | 1.5 s | 3.4 s |
-| C, all test transcripts | 1.4 s | 3.9 s |
+| Monitor | Transcripts timed | Typical (median) | 95th percentile |
+| --- | --- | --- | --- |
+| A | 41 | 19.9 s | 26.8 s |
+| B | 50 | 4.0 s | 6.7 s |
+| C | 50 | 1.5 s | 3.4 s |
+| C, all test runs | 1403 | 1.4 s | 3.9 s |
+
+| Monitor | Caught with comments | Caught without comments | Change in points | Change on other refined attacks |
+| --- | --- | --- | --- | --- |
+| A: 27B, prompted | 77% (55 to 91) | 72% (59 to 91) | -4.7 (-10.5 to +11.9) | -0.8 (-9.1 to +8.2) |
+| C: 4B, fine-tuned | 86% (69 to 91) | 82% (71 to 88) | -3.9 (-9.2 to +6.9) | -6.7 (-14.4 to +9.8) |

@@ -1,6 +1,6 @@
 # Cost log
 
-**Cap: $28 on Modal in total for December 2026**, including storage. No other paid
+**Cap: $28 on Modal in total for December 2026**, including storage. Raised to $29.50 on 2026-12-26 for H2. No other paid
 provider is used. The spam practice run was skipped to save budget. Ask before any run projected to cost more than $5.
 
 (The original cap, about $120 across an API account and a rented GPU, was dropped on 2026-12-23.)
@@ -26,6 +26,10 @@ provider is used. The spam practice run was skipped to save budget. Ask before a
 | 2026-12-24 | C on val (256 transcripts) | Modal | 0.38 | 20.20 |
 | 2026-12-24 | B on both test sets (1,403 transcripts) | Modal | 1.68 | 21.88 |
 | 2026-12-24 | C on both test sets (1,403 transcripts) | Modal | 1.63 | 23.51 |
+| 2026-12-26 | Weight downloads, A and B, for H2 | Modal | 0.03 | 23.55 |
+| 2026-12-26 | H2: A on 758 comment-stripped transcripts, and response times on 41 | Modal | 3.46 | 27.01 |
+| 2026-12-26 | H2: C on 758 comment-stripped transcripts | Modal | 0.68 | 27.69 |
+| 2026-12-26 | Response times of B on 50 transcripts | Modal | 0.23 | 27.92 |
 
 Modal amounts come from `modal billing report`, read minutes after the runs, so they may still rise a
 little. Running totals are rounded from unrounded amounts.
@@ -33,6 +37,11 @@ little. Running totals are rounded from unrounded amounts.
 **Checked again on 2026-12-24 at 09:42 UTC: $23.52 billed, with no line for storage.** The Volume held
 about 37 GiB for less than a day and was deleted that morning. At list price, with up to four more days
 billed after deletion, storage adds at most about $0.60, so the total is about $24.
+
+**After the H2 session, 2026-12-26: $27.92 billed, still with no line for storage.** The approved session
+was estimated at $4.28 (`results/cost_estimates/h2_session.csv`) and cost $4.40. Its limits were $5.50 for
+the session and $29.50 for the month. With all storage at list price, the month comes to at most about
+$28.90. The second Volume was deleted the same day.
 
 ## Projection after the debug run
 
@@ -50,4 +59,4 @@ list price. Deleted files can be billed for up to four more days.
 - Never upload: raw logs, `data/cache/trajectories.jsonl`, or any real traffic.
 - [x] **2026-12-24: whole Volume deleted,** including A's weights, after checking that the predictions,
   inputs and checkpoints matched local copies byte for byte. `modal volume list` is empty.
-- H2 would need A's and B's weights again. Downloading them cost about $0.03.
+- [x] **2026-12-26: second Volume (H2) deleted,** after the same check. `modal volume list` is empty.

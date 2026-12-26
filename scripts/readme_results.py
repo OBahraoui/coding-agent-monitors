@@ -114,8 +114,8 @@ def published(m: pd.DataFrame) -> str:
 
 def latency() -> str:
     d = pd.read_csv(TEST / "latency.csv")
-    rows = [[x.monitor, f"{x.p50_s:.1f} s", f"{x.p95_s:.1f} s"] for x in d.itertuples()]
-    return table(["Monitor", "Typical (median)", "95th percentile"], rows)
+    rows = [[x.monitor, str(x.transcripts), f"{x.p50_s:.1f} s", f"{x.p95_s:.1f} s"] for x in d.itertuples()]
+    return table(["Monitor", "Transcripts timed", "Typical (median)", "95th percentile"], rows)
 
 
 def h2() -> str:

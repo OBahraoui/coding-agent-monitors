@@ -1,6 +1,7 @@
 """Response time per transcript, one at a time on one L40S. From saved timings, local and free.
 
-A and B were timed on 50 random test transcripts. C's test run already read one transcript at a time,
+A and B were timed on 50 random test transcripts, in random order. A stopped at 41, when its share of the
+budget ran out. C's test run already read one transcript at a time,
 so its times are given for the same 50 and for all 1,403. Model loading isn't included.
 
 Usage: uv run python scripts/latency_report.py    Writes results/test/latency.csv
@@ -25,10 +26,10 @@ def rows(path: Path) -> pd.DataFrame:
 def main() -> None:
     c = rows(FOLDER / "test_c" / C_FILE)
     timed = {m: FOLDER / "lat50" / f"{m}.latency.jsonl" for m in ("A", "B")}
-    data = {f"{m}, 50 transcripts": rows(p) for m, p in timed.items() if p.exists()}
+    data = {m: rows(p) for m, p in timed.items() if p.exists()}
     picked = [json.loads(x)["uid"] for x in TIMED.open()]
-    data["C, the same 50"] = c[c.uid.isin(picked)]
-    data["C, all test transcripts"] = c
+    data["C"] = c[c.uid.isin(picked)]
+    data["C, all test runs"] = c
     table = pd.DataFrame(
         {
             "transcripts": len(d),
