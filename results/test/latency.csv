@@ -1,0 +1,3 @@
+monitor,transcripts,p50_s,p95_s,max_s,median_input_tokens
+"C, the same 50",50,1.52,3.4,5.22,9961.5
+"C, all test transcripts",1403,1.42,3.85,5.24,9331.0

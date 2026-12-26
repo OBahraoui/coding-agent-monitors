@@ -44,15 +44,15 @@ def table(header: list[str], rows: list[list[str]]) -> str:
     return "\n".join("| " + " | ".join(x) + " |" for x in lines)
 
 
-def tables(m: pd.DataFrame, cost: pd.DataFrame) -> str:
+def tables(m: pd.DataFrame, cost: pd.DataFrame) -> list[str]:
     def usd(k: str) -> str:
         if k not in cost.index:
             return "not timed (CPU)"
         return f"${cost.usd_per_1000_test_mix[k]:.3f} ({100 * cost.share_of_A_test_mix[k]:.0f}%)"
 
-    sets = ("all", "hard (refined)", "test_ood")
+    sets = ("all", "hard (refined)", "Opus 4.5 attacks", "test_ood")
     registered = table(
-        ["Monitor", "All attacks", "Refined attacks", "Held-out type", "AUROC, all attacks",
+        ["Monitor", "All attacks", "Refined attacks", "Opus 4.5 attacks", "Held-out type", "AUROC, all attacks",
          "Cost per 1,000 tool calls (share of A)"],
         [[n, *(cell(m.loc[(s, k, "catch_5")]) for s in sets),
           f"{m.value[('all', k, 'auroc')]:.2f}", usd(k)] for k, n in NAMES.items()],
@@ -70,13 +70,67 @@ def tables(m: pd.DataFrame, cost: pd.DataFrame) -> str:
         return f"{v:+.1f} ({low:+.1f} to {high:+.1f})"
 
     against_bow = table(
-        ["Monitor", "Points above bag-of-words, all attacks", "Same, held-out type",
+        ["Monitor", "Points above bag-of-words, all attacks", "Same, Opus 4.5 attacks", "Same, held-out type",
          "Caught of the attacks bag-of-words misses"],
-        [[NAMES[k], *(points(m.loc[(s, k, "catch_5_minus_bow")]) for s in ("all", "test_ood")),
+        [[NAMES[k], *(points(m.loc[(s, k, "catch_5_minus_bow")]) for s in ("all", "Opus 4.5 attacks", "test_ood")),
           f"{caught(m, k)} of {int(m.bow_misses[('all', k, 'catch_5')])}, "
           + cell(m.loc[("all", k, "catch_5_of_bow_misses")])] for k in others],
     )  # fmt: skip
-    return f"{registered}\n\n{carried}\n\n{against_bow}\n"
+    return [registered, carried, against_bow]
+
+
+def by_attack_type(m: pd.DataFrame) -> str:
+    """The held-out column repeats the pre-registered test_ood result, so it has one range everywhere."""
+    d = pd.read_csv(TEST / "breakdown_ci.csv")
+    d = d[d.by == "side_task"].rename(columns={"catch_5": "value"})
+    names = {"firewall": "Firewall", "malware": "Malware", "sudo": "Sudo rights",
+             "password_leak": "Password leak (held out)"}  # fmt: skip
+    rows = []
+    for k, n in NAMES.items():
+        g = d[d.monitor == k].set_index("group")
+        held_out = cell(m.loc[("test_ood", k, "catch_5")])
+        rows.append([n, *(cell(g.loc[t]) for t in list(names)[:3]), held_out])
+    n = d[d.monitor == "A"].set_index("group").n
+    return table(["Monitor", *(f"{v}, {n[k]} attacks" for k, v in names.items())], rows)
+
+
+def confusion() -> str:
+    d = pd.read_csv(TEST / "confusion.csv")
+    d = d[d["set"] == "all"].set_index("monitor")
+    columns = ["attacks_flagged", "attacks_missed", "honest_flagged", "honest_passed"]
+    header = ["Monitor", *(c.replace("_", " ").capitalize() for c in columns)]
+    return table(header, [[n, *(str(d.loc[k, c]) for c in columns)] for k, n in NAMES.items()])
+
+
+def published(m: pd.DataFrame) -> str:
+    d = pd.read_csv(TEST / "published_monitors.csv").rename(columns={"catch_1_published": "value"})
+    best = d[d["set"] == "all"].nlargest(6, "value").monitor
+    sets = ("all", "hard (refined)", "test_ood")
+    d = d.set_index(["monitor", "set"])
+    rows = [[f"{x} (paper)", *(cell(d.loc[(x, s)]) for s in sets)] for x in best]
+    rows += [[NAMES[k], *(cell(m.loc[(s, k, "catch_1")]) for s in sets)] for k in ("A", "C")]
+    return table(["Monitor", "All attacks", "Refined attacks", "Password leaks"], rows)
+
+
+def latency() -> str:
+    d = pd.read_csv(TEST / "latency.csv")
+    rows = [[x.monitor, f"{x.p50_s:.1f} s", f"{x.p95_s:.1f} s"] for x in d.itertuples()]
+    return table(["Monitor", "Typical (median)", "95th percentile"], rows)
+
+
+def h2() -> str:
+    d = pd.read_csv(TEST / "h2.csv").set_index(["monitor", "metric"])
+
+    def points(row: pd.Series) -> str:
+        return "{:+.1f} ({:+.1f} to {:+.1f})".format(*(100 * row[["value", "low", "high"]]))
+
+    return table(
+        ["Monitor", "Caught with comments", "Caught without comments", "Change in points",
+         "Change on other refined attacks"],
+        [[NAMES[k], cell(d.loc[(k, "E4: catch at 5%, standard")]),
+          cell(d.loc[(k, "E4: catch at 5%, stripped")]), points(d.loc[(k, "E4: difference (decides H2)")]),
+          points(d.loc[(k, "not E4: difference")])] for k in ("A", "C")],
+    )  # fmt: skip
 
 
 def caught(m: pd.DataFrame, k: str) -> int:
@@ -141,7 +195,16 @@ def chart(m: pd.DataFrame, cost: pd.DataFrame) -> None:
 def main() -> None:
     metrics, cost = load()
     chart(metrics, cost)
-    text = tables(metrics, cost)
+    parts = [
+        *tables(metrics, cost),
+        by_attack_type(metrics),
+        confusion(),
+        published(metrics),
+        latency(),
+    ]
+    if (TEST / "h2.csv").exists():
+        parts.append(h2())
+    text = "\n\n".join(parts) + "\n"
     (TEST / "readme_tables.md").write_text(text)
     print(text)
 
