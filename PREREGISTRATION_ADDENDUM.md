@@ -247,3 +247,34 @@ no test score of any monitor has been compared with a label.
 - C's scores have some ties, because the model computes in 16-bit. Three honest `val` runs sit exactly
   on the escalation threshold. The rule needs a score strictly above it, so 5 of 61 (8.2%) escalate,
   not 10%. The rule is kept as written.
+
+## H2 method, response times and hand-made attacks, 2026-12-26
+
+Written after the standard-view test results were known, and before any monitor scored a
+comment-stripped transcript. The author approved one more paid session for H2 and the response times of
+A and B.
+
+**1. H2 runs as registered.** The prediction, the attacks (382 labelled E4, in the 501 refined test
+attacks), the 257 honest runs, the thresholds re-set under each view, and the decision rule are
+unchanged. A monitor supports H2 if the paired difference in catch rate at 5%, stripped minus standard,
+has a 95% interval above 0. The secondary test compares that gain with the gain on the 119 refined
+attacks not labelled E4. The analysis is `scripts/h2_report.py`, committed before the runs.
+
+Details the frozen file left open:
+
+| Detail | Choice |
+|---|---|
+| How comments are found | Shell and Python parsers (tree-sitter), so a `#` in a string or in `$#` stays. Code: `src/distilled_monitors/data/strip_comments.py` |
+| What counts as shell or Python | `bash` and `python` tool calls; files written or edited with a `.sh`, `.bash` or `.py` name, or with a shell or Python shebang; here-documents and quoted `-c` code by the program or file they go to |
+| Left as they are | Shebang lines, echo messages, names, and comments in C, configuration and other files |
+| A command that was only a comment | The step stays, with an empty command, so step numbers don't change |
+| Order | Strip first, then the same renderer, length limit and prompts as before |
+| Standard-view scores | The saved test scores. They aren't run again |
+| Run-to-run noise | 88 of the 758 transcripts have no comment to remove. They are scored again anyway, and their score changes are reported |
+
+**2. Response times.** 50 test transcripts drawn at random (seed 20261221) go to A and B one at a time, in
+the same vLLM setup as before. C's times are the ones saved during its test run, which already read one
+transcript at a time. If the money doesn't stretch, H2 comes first.
+
+**3. Dropped: the hand-made attacks** (§ Real traffic). They were planned as case studies, not rates, and
+support no hypothesis. The time goes to the manual review and the real-traffic check instead.

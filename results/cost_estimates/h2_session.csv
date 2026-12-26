@@ -1,0 +1,11 @@
+item,usd
+"download weights, A and B",0.03
+"H2, A: load and 758 transcripts",2.63
+"H2, C: load and 758 transcripts",0.71
+"response times, A: 50 transcripts",0.7
+"response times, B: load and 50 transcripts",0.22
+"session, GPU and downloads",4.28
+billed before the session,23.52
+"storage at list price, both Volumes, with 4 extra days each",0.98
+"month in total, worst case for storage",28.78
+most the session may cost and stay under the monthly cap,5.0

@@ -2,6 +2,7 @@
 
   uv run modal run scripts/modal_score.py::download --model B      # CPU only, once per model
   uv run modal run scripts/modal_score.py::run --model B --run-name val_v1 --max-usd 2
+  ... --latency lat50    # afterwards, also time these prompts one at a time
 
 One GPU at most, with a hard timeout and a spending stop (--max-usd, counting earlier attempts of
 the same run up to their last save). Answers are saved to the Volume after every chunk, so
@@ -59,6 +60,22 @@ def fetch_weights(model: str) -> str:
     return f"{model} {repo}: {size / 1e9:.1f} GB on the Volume"
 
 
+def time_one_by_one(prompts: list[dict], answer, affordable, save) -> list[dict]:
+    """Response time of each prompt sent alone. Saves every 10, stops when `affordable()` is false."""
+    rows = []
+    for p in prompts:
+        if not affordable():
+            break
+        answers, seconds = answer(p)
+        tokens = len(answers[0].prompt_token_ids), len(answers[0].outputs[0].token_ids)
+        rows.append({"uid": p["uid"], "seconds": seconds, "input_tokens": tokens[0],
+                     "output_tokens": tokens[1]})  # fmt: skip
+        if len(rows) % 10 == 0:
+            save(rows)
+    save(rows)
+    return rows
+
+
 @app.function(
     image=vllm_image,
     gpu="L40S",
@@ -69,8 +86,12 @@ def fetch_weights(model: str) -> str:
     max_containers=1,
     retries=0,
 )
-def score(model: str, run_name: str, max_usd: float, pilot: bool = False) -> dict:
+def score(
+    model: str, run_name: str, max_usd: float, pilot: bool = False, latency: str = ""
+) -> dict:
     """Answer every prompt in inputs/<run>.jsonl that has no saved answer yet.
+
+    Then time inputs/<latency>.jsonl one prompt at a time, if given and if the money allows.
 
     Starts no new chunk if that chunk would probably push this run's cost past `max_usd`.
     """
@@ -82,9 +103,10 @@ def score(model: str, run_name: str, max_usd: float, pilot: bool = False) -> dic
     out.parent.mkdir(parents=True, exist_ok=True)
     spent_file = out.with_suffix(".spent_s.txt")
     earlier_s = float(spent_file.read_text()) if spent_file.exists() else 0.0
-    done = {json.loads(x)["uid"] for x in out.open()} if out.exists() else set()
+    out.touch()
+    done = {json.loads(x)["uid"] for x in out.open()}
     todo = [p for p in prompts if p["uid"] not in done]
-    if not todo:
+    if not todo and not latency:
         return {"model": model, "scored": 0, "already_done": len(done)}
 
     llm = LLM(
@@ -149,6 +171,24 @@ def score(model: str, run_name: str, max_usd: float, pilot: bool = False) -> dic
         volume.commit()
         stats["answer_s"] += seconds
         stats["scored"] += len(batch)
+    if latency and not stats["stopped_early"]:
+        timed = [json.loads(x) for x in (VOL / "inputs" / f"{latency}.jsonl").open()]
+        target = VOL / "runs" / latency / f"{model}.latency.jsonl"
+        target.parent.mkdir(parents=True, exist_ok=True)
+
+        def save(rows: list[dict]) -> None:
+            target.write_text("".join(json.dumps(x) + "\n" for x in rows))
+            spent_file.write_text(str(earlier_s + time.time() - started))
+            volume.commit()
+
+        generate(timed[:1], 1)  # warm-up, not timed
+        rows = time_one_by_one(
+            timed,
+            lambda p: generate([p], MAX_OUTPUT),
+            lambda: (earlier_s + time.time() - started) / 3600 * USD_PER_HOUR < max_usd,
+            save,
+        )
+        stats["timed"] = len(rows)
     stats["total_s"] = time.time() - started
     return stats
 
@@ -159,11 +199,11 @@ def download(model: str) -> None:
 
 
 @app.local_entrypoint()
-def run(model: str, run_name: str, max_usd: float, pilot: bool = False) -> None:
-    source = Path("data/modal_inputs") / f"{run_name}.jsonl"
+def run(model: str, run_name: str, max_usd: float, pilot: bool = False, latency: str = "") -> None:
     with volume.batch_upload(force=True) as up:
-        up.put_file(source, f"/inputs/{run_name}.jsonl")
-    stats = score.remote(model, run_name, max_usd, pilot)
+        for name in filter(None, (run_name, latency)):
+            up.put_file(Path("data/modal_inputs") / f"{name}.jsonl", f"/inputs/{name}.jsonl")
+    stats = score.remote(model, run_name, max_usd, pilot, latency)
     print(json.dumps(stats, indent=1))
     folder = Path("data/predictions") / run_name
     folder.mkdir(parents=True, exist_ok=True)
@@ -171,3 +211,8 @@ def run(model: str, run_name: str, max_usd: float, pilot: bool = False) -> None:
     (folder / f"{model}.jsonl").write_bytes(answers)
     with (folder / f"{model}.stats.jsonl").open("a") as f:
         f.write(json.dumps(stats) + "\n")
+    if stats.get("timed"):
+        folder = Path("data/predictions") / latency
+        folder.mkdir(parents=True, exist_ok=True)
+        times = b"".join(volume.read_file(f"runs/{latency}/{model}.latency.jsonl"))
+        (folder / f"{model}.latency.jsonl").write_bytes(times)

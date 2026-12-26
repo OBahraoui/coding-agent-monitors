@@ -34,6 +34,9 @@ dev = [
     "detect-secrets>=1.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "tree-sitter>=0.25",
+    "tree-sitter-bash>=0.25.1",
+    "tree-sitter-python>=0.25.0",
 ]
 train = [
     "peft>=0.22",
