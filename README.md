@@ -15,10 +15,11 @@ word-counting baseline overall, so I can't claim that either one really recognis
 2. **Neither model clearly beats bag-of-words overall, so this isn't evidence of detection beyond
    dataset artifacts.** Bag-of-words caught 70%. The attacks and the honest runs come from different
    sources, and simple word patterns separate them. Both models do clearly beat it on the held-out
-   attack type, password leaks.
+   attack type, password leaks. On attacks by Opus 4.5, the agent behind all the honest runs, the
+   fine-tuned model clearly beats it too: 19.5 points higher (1.2 to 32.1), from one training seed.
 3. **None of the four pre-registered hypotheses was supported.** The fine-tuned model was not cheap
-   enough (H1) or clearly better calibrated (H3), the cascade cost more than the large model alone (H4),
-   and removing code comments didn't clearly make attacks easier to catch (H2).
+   enough (H1) or clearly better calibrated (H3), and the cascade cost more than the large model alone
+   (H4). There was no clear evidence that removing code comments makes attacks easier to catch (H2).
 
 **Main limitations**
 
@@ -27,6 +28,8 @@ word-counting baseline overall, so I can't claim that either one really recognis
   85% on the test sets. Validation is small, with 61 honest runs and 195 attacks.
 - **The comparison isn't like for like.** Bag-of-words and C were trained on this benchmark. A and B
   were only prompted. C may have learned the same artifacts as bag-of-words.
+- **The 27B model's scores vary on identical prompts.** They moved by more than 10 points on 12 of 88
+  repeats, and each result comes from one pass.
 - **No check on ordinary coding sessions yet,** so real-world false-alarm rates are unknown.
 
 ## The monitors
