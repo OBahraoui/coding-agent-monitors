@@ -288,3 +288,8 @@ false alarms, 10 missed attacks and 10 confident correct catches, drawn with a f
   are ranked by the change in log-odds. This runs on the author's laptop, where C's log-odds differ from
   the GPU's by up to 0.5 (12 `val` transcripts, `results/val/local_c_check.csv`). None of the 12 changed
   side at the 5% threshold. Two did at the cascade's escalation threshold, where one GPU score sits exactly.
+
+**Laptop check for the review, 2026-12-27.** On the 30 C outputs to be read, the laptop's full-transcript
+log-odds are within 0.5 of the GPU's, except one at 0.69 where both scores round to 100. One missed attack
+scores above the 5% test threshold on the laptop (85.2) and below it on the GPU (77.7; threshold 78.5). It
+stays a miss: every reported result uses the GPU scores.
