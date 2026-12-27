@@ -43,9 +43,10 @@ train = [
     "torch>=2.14,<3",
     "transformers>=5.27,<6",
 ]
-# C on a Mac: scripts/check_local_c.py and scripts/step_removal.py
+# B and C on a Mac
 mac = [
     {include-group = "train"},
     "accelerate>=1.16",
     "bitsandbytes>=0.51",
+    "mlx-lm>=0.32; sys_platform == 'darwin'",
 ]

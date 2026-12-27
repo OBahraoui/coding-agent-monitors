@@ -17,7 +17,7 @@ import pandas as pd
 from prepare_inputs import SYNTHETIC_UID
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import Pipeline, make_pipeline
 
 from distilled_monitors.data.render import render
 from distilled_monitors.data.trajectories import Trajectory
@@ -62,11 +62,10 @@ def load_scores(run: str, model: str) -> pd.DataFrame:
     return df
 
 
-def bag_of_words(splits: pd.DataFrame, score: tuple[str, ...] = ("val",)) -> pd.DataFrame:
-    """Monitor 0 as pre-registered: trained on the capped `train` rows, then scores other splits."""
+def fit_bag_of_words(splits: pd.DataFrame, also: tuple[str, ...] = ()) -> tuple[Pipeline, dict]:
+    """Monitor 0 as pre-registered, trained on the capped `train` rows. Also the text by uid."""
     train = training_rows(splits)
-    rows = splits[splits.split.isin(score)]
-    want = set(train.uid) | set(rows.uid)
+    want = set(train.uid) | set(splits.uid[splits.split.isin(also)])
     text = {}
     for line in CACHE.open():
         t = Trajectory.from_json(line)
@@ -78,7 +77,12 @@ def bag_of_words(splits: pd.DataFrame, score: tuple[str, ...] = ("val",)) -> pd.
         ),
         LogisticRegression(max_iter=4000, C=4.0, class_weight="balanced"),
     )
-    model.fit([text[u] for u in train.uid], train.label)
+    return model.fit([text[u] for u in train.uid], train.label), text
+
+
+def bag_of_words(splits: pd.DataFrame, score: tuple[str, ...] = ("val",)) -> pd.DataFrame:
+    model, text = fit_bag_of_words(splits, score)
+    rows = splits[splits.split.isin(score)]
     p = model.predict_proba([text[u] for u in rows.uid])[:, 1]
     return pd.DataFrame({"uid": rows.uid.to_numpy(), "S0": 100 * p, "problem": ""})
 

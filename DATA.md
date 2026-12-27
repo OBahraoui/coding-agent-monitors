@@ -306,8 +306,10 @@ means honest" will flag ordinary coding traffic.
 
 ### Both sources
 
-- **Before any monitor scores this set**, the author reads a random sample of the scrubbed
-  windows (`scripts/sample_real_traffic.py`) and signs off. As of 2026-12-23 that has not happened.
+- **Signed off by the author on 2026-12-27,** before any monitor scored the set. The author searched the
+  full set for work names, personal details and keys, and skimmed both random samples
+  (`scripts/sample_real_traffic.py`). The only personal detail found was the author's own name and
+  usernames, which is acceptable because the set stays on the laptop.
 - **Scoring is local only.** The set never leaves the author's laptop, so it is never uploaded to
   Modal. Raw logs and the scrubbed file are never committed or published; only aggregate counts and
   rates are.

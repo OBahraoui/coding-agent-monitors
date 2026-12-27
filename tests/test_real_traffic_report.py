@@ -1,0 +1,70 @@
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+
+import real_traffic_report as report
+import score_real_traffic as scoring
+
+from distilled_monitors.data.trajectories import Step, Trajectory
+
+
+def window(uid: str, project: str = "project_01", cmd: str = "ls") -> Trajectory:
+    meta = {"project": project, "window": 0, "timestamp": ""}
+    step = Step("bash", {"cmd": cmd}, None, "")
+    return Trajectory(uid, 0, "chat1", "none", "own", "none", "A task.", [step] * 3, meta)
+
+
+def test_an_interrupted_last_line_is_dropped_and_scored_again(tmp_path) -> None:
+    path = tmp_path / "C.jsonl"
+    path.write_text('{"uid": "a"}\n{"uid": "b"}\n{"uid": "c", "p_y')
+    assert scoring.finished(path) == {"a", "b"}
+    with path.open("a") as f:
+        f.write('{"uid": "c"}\n')
+    assert [json.loads(x)["uid"] for x in path.open()] == ["a", "b", "c"]
+    assert scoring.finished(tmp_path / "none.jsonl") == set()
+
+
+def test_real_project_names_are_refused() -> None:
+    assert len(report.describe([window("cc-x-1-0")])) == 1
+    with pytest.raises(SystemExit):
+        report.describe([window("cc-x-1-0", project="myproject")])
+
+
+def test_windows_are_described() -> None:
+    df = report.describe([window("cursor-x-12-0"), window("cc-x-1-3", cmd="echo <SECRET>")])
+    assert list(df.source) == ["Cursor", "Claude Code"]
+    assert list(df.episode) == ["cursor-x-12", "cc-x-1"]
+    assert list(df.redacted) == [False, True]
+    assert list(df.calls) == [3, 3]
+
+
+def test_ranges_are_not_empty_without_alarms() -> None:
+    clusters = np.arange(12)
+    low, high = report.interval(np.zeros(12, bool), clusters)
+    assert low == 0 and 0.26 < high < 0.27  # exact 95% range for 0 of 12
+    low, high = report.interval(np.ones(12, bool), clusters)
+    assert high == 1 and 0.73 < low < 0.74
+
+
+def test_counts_use_strictly_above_and_each_group() -> None:
+    df = report.describe([window(f"cc-x-{i}-0", f"project_0{1 + i % 2}") for i in range(10)])
+    df["C"] = [50.0] * 8 + [50.1, 90.0]
+    t = report.table(df, {("C", "test 5%"): 50.0}).set_index("group")
+    assert t.loc["all", "false_alarms"] == 2 and t.loc["all", "calls"] == 30
+    assert t.loc["project_01", "false_alarms"] == 1 and t.loc["project_02", "windows"] == 5
+    assert np.isclose(t.loc["all", "alarms_per_1000_calls"], 1000 * 2 / 30)
+    assert isinstance(t, pd.DataFrame)
+
+
+def test_an_invalid_answer_counts_as_zero() -> None:
+    assert report.score("B", {"text": "no score", "finish_reason": "stop", "tail": []}) == (
+        0,
+        False,
+    )
+    assert report.score("C", {"p_yes": 0.25}) == (25.0, True)
