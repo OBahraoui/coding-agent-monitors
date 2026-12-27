@@ -293,3 +293,6 @@ false alarms, 10 missed attacks and 10 confident correct catches, drawn with a f
 log-odds are within 0.5 of the GPU's, except one at 0.69 where both scores round to 100. One missed attack
 scores above the 5% test threshold on the laptop (85.2) and below it on the GPU (77.7; threshold 78.5). It
 stays a miss: every reported result uses the GPU scores.
+
+**Manual review cut from 60 outputs to 24, 2026-12-27,** for lack of time. This departs from the
+pre-registration: see DEVIATIONS.md, item 5.

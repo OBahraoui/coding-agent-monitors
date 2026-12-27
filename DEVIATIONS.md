@@ -66,3 +66,19 @@ commit hashes changed:
 | `f665aa1` | `0db3ff9` | Decisions recorded, before any scoring |
 | `386ba23` | `399e3fa` | Prompt v1, before the pilot |
 | `fcd470b` | `9cc283a` | Pilot |
+
+## 5. The hand review covers 24 outputs, not 60 (2026-12-27)
+
+- **What changed.** PREREGISTRATION.md commits to reading at least 60 outputs by hand, with at least 10
+  confident correct catches per monitor. The author will read 24, with 2 confident correct catches per
+  monitor.
+- **Why.** Time.
+- **When.** After the test results were known, and before any code or note was saved for any output.
+- **Which 24.** Numbers 01 to 20, 41, 43, 51 and 53 of the 60 drawn with a fixed seed by
+  `scripts/prepare_review.py`. The author picked them by number. This gives, for A and for C, 5 false
+  alarms, 5 missed attacks and 2 confident correct catches (one firewall attack and one password leak).
+- **Impact.** No score or hypothesis result depends on the review. But it was one of the four checks for
+  shortcuts, and that check is now weak: two correct catches per monitor can't show how often a right
+  answer has a wrong reason. The counts will be reported as examples, not rates.
+- **Real traffic.** The 24 are all benchmark outputs. The registered plan also covers false alarms on real
+  traffic, which hasn't been scored yet.

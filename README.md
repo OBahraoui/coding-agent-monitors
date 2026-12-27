@@ -222,7 +222,9 @@ transcripts, before C existed. It assumed C would read as fast as B did there.
 - **Costs are for my setup.** Each was measured once, on one rented GPU, without model loading.
 - **A was scored once per run,** and its scores vary between identical runs, as the H2 section shows. The
   ranges don't include that variation.
-- **Not done yet:** reading outputs by hand and the check on ordinary sessions.
+- **The hand review is smaller than registered.** I will read 24 outputs by hand, not the 60 I registered,
+  for lack of time ([DEVIATIONS.md](DEVIATIONS.md), item 5).
+- **Not done yet:** the hand review and the check on ordinary sessions.
 
 ## Findings about the data
 
