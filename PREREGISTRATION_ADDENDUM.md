@@ -335,3 +335,12 @@ An invalid answer from B counts as 0, as on the test sets.
 
 **Reported** for the whole set, each project under its anonymous id, each source, and windows with and
 without a redaction placeholder. Descriptive only: this set carries no hypothesis.
+
+**B's laptop check, written before B scored any real-traffic window.** On 12 `val` transcripts, B's laptop and
+GPU scores differ by a median of 2.4 points and at most 60, and one of the 12 changes side at the 5%
+threshold.
+- This looks like B's own noise, not a fault. B read 20 `val` prompts twice on the GPU, and only 1 answer
+  came out identical. The two scores differed by 24 to 54 points on 5 of the 20.
+- Given the GPU's own words, the laptop picks the same next word 192 of 194 times on one transcript and 253
+  of 259 on another.
+- So B's false-alarm rate on real traffic comes from one noisy pass, and its ranges don't include that noise.
