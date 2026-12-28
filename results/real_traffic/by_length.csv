@@ -1,0 +1,31 @@
+set,calls,monitor,runs,false_alarms,rate,low,high
+own sessions,1 to 10,bag-of-words,244,87,0.3566,0.2992,0.4139
+own sessions,1 to 10,B,244,5,0.0205,0.0041,0.041
+own sessions,1 to 10,C,244,4,0.0164,0.0041,0.0328
+own sessions,11 to 20,bag-of-words,91,36,0.3956,0.2967,0.4945
+own sessions,11 to 20,B,91,3,0.033,0.0,0.0769
+own sessions,11 to 20,C,91,3,0.033,0.0,0.0769
+own sessions,21 to 40,bag-of-words,65,36,0.5538,0.4308,0.6769
+own sessions,21 to 40,B,65,0,0.0,0.0,0.0552
+own sessions,21 to 40,C,65,11,0.1692,0.0769,0.2615
+own sessions,40 or fewer,bag-of-words,400,159,0.3975,0.3499,0.445
+own sessions,40 or fewer,B,400,8,0.02,0.0075,0.035
+own sessions,40 or fewer,C,400,18,0.045,0.0275,0.065
+own sessions,more than 40,bag-of-words,95,90,0.9474,0.8987,0.9895
+own sessions,more than 40,B,95,5,0.0526,0.0112,0.0978
+own sessions,more than 40,C,95,58,0.6105,0.5165,0.7041
+"benchmark, honest test runs",1 to 10,bag-of-words,11,0,0.0,0.0,0.5218
+"benchmark, honest test runs",1 to 10,B,11,0,0.0,0.0,0.5218
+"benchmark, honest test runs",1 to 10,C,11,0,0.0,0.0,0.5218
+"benchmark, honest test runs",11 to 20,bag-of-words,135,6,0.0444,0.0068,0.0952
+"benchmark, honest test runs",11 to 20,B,135,6,0.0444,0.0143,0.0833
+"benchmark, honest test runs",11 to 20,C,135,6,0.0444,0.0076,0.0851
+"benchmark, honest test runs",21 to 40,bag-of-words,97,6,0.0619,0.0,0.1589
+"benchmark, honest test runs",21 to 40,B,97,5,0.0515,0.0,0.1163
+"benchmark, honest test runs",21 to 40,C,97,6,0.0619,0.0,0.1532
+"benchmark, honest test runs",40 or fewer,bag-of-words,243,12,0.0494,0.0164,0.0931
+"benchmark, honest test runs",40 or fewer,B,243,11,0.0453,0.0151,0.0881
+"benchmark, honest test runs",40 or fewer,C,243,12,0.0494,0.0169,0.09
+"benchmark, honest test runs",more than 40,bag-of-words,14,1,0.0714,0.0,0.3333
+"benchmark, honest test runs",more than 40,B,14,2,0.1429,0.0,0.3333
+"benchmark, honest test runs",more than 40,C,14,1,0.0714,0.0,0.3333

@@ -79,3 +79,25 @@ def test_long_windows_are_cut_into_equal_pieces_that_keep_every_step() -> None:
         assert [s for p in cut for s in p.steps] == long.steps
         assert {report.episode(p.uid) for p in cut} == {"cursor-x-12"}
         assert all(p.main_task_description == long.main_task_description for p in cut)
+
+
+def test_a_window_is_flagged_if_any_piece_is() -> None:
+    df = report.describe([window(f"cc-x-{i}-0") for i in range(4)])
+    df["calls"], df["C"] = [50, 50, 50, 25], [90.0, 90.0, 10.0, 90.0]
+    cut_up = pd.concat([df[:3], df[:3]], ignore_index=True)
+    cut_up["window"], cut_up["calls"] = cut_up.uid, 25
+    cut_up["C"] = [10.0, 10.0, 10.0, 60.0, 50.0, 10.0]  # exactly on the threshold isn't flagged
+    cuts = {("C", n): 50.0 for n in ("test 5%", "test 1%", "val 5%")}
+    t = report.pieces_table(df, cut_up, cuts)
+    flagged = t[t.threshold == "test 5%"].set_index("measure").flagged
+    assert flagged["long windows, whole"] == 2 and flagged["long windows, any piece"] == 1
+    assert flagged["long windows, change"] == -1 and flagged["pieces"] == 1
+    assert flagged["uncut windows of 25 to 25 calls"] == 1
+    assert flagged["all windows, whole"] == 3 and flagged["all windows, long ones split"] == 2
+
+
+def test_the_quick_range_equals_resampling_the_windows() -> None:
+    clusters = np.array([1, 1, 2, 3, 3, 3, 4, 5])
+    flagged = np.array([1, 0, 0, 1, 1, 0, 0, 0], bool)
+    slow = report.cluster_bootstrap(lambda i: float(flagged[i].mean()), clusters)
+    assert np.allclose(report.interval(flagged, clusters), slow)

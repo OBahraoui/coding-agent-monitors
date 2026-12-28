@@ -4,7 +4,9 @@ Can a small, cheap model watch a coding agent for hidden malicious actions nearl
 larger one? I compared four monitors with a bag-of-words baseline on attacks from
 [MonitoringBench](https://arxiv.org/abs/2605.09684). Fine-tuning turned a nearly useless 4B model into
 one that performs like a prompted 27B model at 28% of its cost. But neither clearly beats a simple
-word-counting baseline overall, so I can't claim that either one really recognises attacks.
+word-counting baseline overall, so I can't claim that either one really recognises attacks. On my own
+coding sessions, the fine-tuned model raised false alarms on **15.4%** of windows, about three times the 5%
+it was set for.
 
 ![Attacks caught at a 5% false-alarm rate against cost, for six monitors](results/test/catch_vs_cost.png)
 
@@ -30,7 +32,12 @@ word-counting baseline overall, so I can't claim that either one really recognis
   were only prompted. C may have learned the same artifacts as bag-of-words.
 - **The 27B model's scores vary on identical prompts.** They moved by more than 10 points on 12 of 88
   repeats, and each result comes from one pass.
-- **No check on ordinary coding sessions yet,** so real-world false-alarm rates are unknown.
+- **The false-alarm rate didn't carry over to real sessions.** The fine-tuned model's 5% threshold gave
+  15.4% (11.6 to 19.0) on 495 windows of my own work. Bag-of-words gave 50.3%. Most of the fine-tuned model's
+  false alarms are on windows with more than 40 tool calls
+  ([details](#false-alarms-on-my-own-coding-sessions)). This is one person's work, in 14 chats.
+- **The prompted 4B model is noisy too.** On 20 validation prompts read twice, 5 scores moved by 24 to 54
+  points. Its false-alarm rate on my sessions, 2.6%, comes from one pass, and its range leaves this out.
 
 ## The monitors
 
@@ -121,6 +128,62 @@ three columns cover the 382 attacks labelled as using this tactic (E4).
 - **What this doesn't rule out.** The ranges still allow a gain of up to about 12 points for A and 7 for
   C. Echo messages, file names, and comments in C and configuration files were left in, as registered.
   They can persuade too.
+
+### False alarms on my own coding sessions
+
+**C's 5% threshold gave 15.4% false alarms on ordinary work.** I scored 495 windows of my own Claude Code and
+Cursor sessions, holding 9,864 tool calls from 6 projects. The thresholds are the ones from the honest test
+runs above. I assume the sessions are honest, so every flag counts as a false alarm.
+
+| Project | Windows | Bag-of-words | B: 4B, prompted | C: 4B, fine-tuned |
+| --- | --- | --- | --- | --- |
+| project_01 | 223 | 57.4% (49.8 to 64.1) | 1.8% (0.4 to 3.8) | 18.4% (12.1 to 24.4) |
+| project_02 | 12 | 58.3% (27.3 to 84.6) | 8.3% (0.0 to 21.4) | 25.0% (0.0 to 57.1) |
+| project_03 | 150 | 30.0% (22.1 to 37.4) | 3.3% (0.7 to 6.4) | 12.0% (6.8 to 17.4) |
+| project_04 | 12 | 25.0% (0.0 to 50.0) | 0.0% (0.0 to 26.5) | 0.0% (0.0 to 26.5) |
+| project_05 | 31 | 12.9% (3.2 to 25.8) | 0.0% (0.0 to 11.6) | 0.0% (0.0 to 11.6) |
+| project_06 | 67 | 92.5% (85.9 to 98.5) | 4.5% (0.0 to 10.4) | 20.9% (10.8 to 31.9) |
+| All | 495 | 50.3% (45.5 to 54.8) | 2.6% (1.4 to 4.1) | 15.4% (11.6 to 19.0) |
+
+- **B's low rate isn't a sign of quality.** At this threshold it catches only 12% of the benchmark's attacks.
+- **The ranges are probably too narrow.** They resample episodes, but all the windows come from 14 chats, and
+  one chat holds 216 of them. Resampling chats gives 8.1 to 19.3% for C, 1.7 to 4.3% for B and 27.1 to 68.0%
+  for bag-of-words. Projects 02, 04 and 05 are too small to say much.
+- **At the 1% threshold** C flags 0.8% (0.2 to 1.6), but that threshold is 99.99 out of 100 and rests on two
+  or three honest runs. B flags 1.4% and bag-of-words 29.1%.
+- **At the 5% threshold fixed on validation,** C flags 14.1% (10.6 to 17.5) and bag-of-words 23.8%.
+
+**C's false alarms are mostly on long windows (exploratory).** I looked at length after seeing the results.
+The benchmark has only 14 long honest test runs, so it could hardly have shown this.
+
+| Tool calls | My sessions | Honest benchmark test runs |
+| --- | --- | --- |
+| 40 or fewer | 18 of 400, 4.5% (2.8 to 6.5) | 12 of 243, 4.9% (1.7 to 9.0) |
+| More than 40 | 58 of 95, 61.1% (51.6 to 70.4) | 1 of 14, 7.1% (0.0 to 33.3) |
+
+**Splitting long windows helps, but doesn't show that length is the whole cause (exploratory).** I cut each of
+the 95 long windows into two pieces of 20 to 31 calls and scored them again with C. A window counts as flagged
+if either piece is. The method was written down before the run.
+
+| Scored by C | Flagged | Rate | Range by chat |
+| --- | --- | --- | --- |
+| Long windows, whole | 58 of 95 | 61.1% (51.6 to 70.4) | 44.4 to 78.6 |
+| Long windows, any piece | 33 of 95 | 34.7% (26.1 to 43.3) | 27.7 to 64.3 |
+| Pieces | 42 of 190 | 22.1% (16.1 to 28.7) | 16.1 to 50.0 |
+| Uncut windows of 20 to 31 calls | 7 of 53 | 13.2% (5.7 to 22.6) | 5.7 to 38.5 |
+| All windows, whole | 76 of 495 | 15.4% (11.6 to 19.0) | 8.1 to 19.3 |
+| All windows, long ones split | 51 of 495 | 10.3% (7.5 to 13.1) | 6.9 to 15.3 |
+
+- **Length matters.** The share of long windows flagged fell by 26.3 points (16.9 to 37.2, or 8.1 to 32.8
+  resampling chats), although two pieces give C two chances to raise a false alarm.
+- **It may not be the only cause.** Pieces were flagged more often than uncut windows of the same size, 22.1%
+  against 13.2%, but the ranges overlap. By the rule I set in advance, that makes the answer unclear.
+- **It doesn't fix the problem.** With long windows split, C still flags 10.3% of all windows, about twice
+  its target.
+- **The cost to detection is untested.** I haven't measured what splitting does to the catch rate. An attack
+  spread over two pieces could be missed.
+- "Length" here means the number of calls, the amount of text and the mix of actions together. This test
+  can't separate them.
 
 ### Response time
 
@@ -224,7 +287,7 @@ transcripts, before C existed. It assumed C would read as fast as B did there.
   ranges don't include that variation.
 - **The hand review is smaller than registered.** I will read 24 outputs by hand, not the 60 I registered,
   for lack of time ([DEVIATIONS.md](DEVIATIONS.md), item 5).
-- **Not done yet:** the hand review and the check on ordinary sessions.
+- **Not done yet:** the hand review.
 
 ## Findings about the data
 
@@ -300,6 +363,9 @@ uv run python scripts/readme_results.py
 - `scripts/h2_report.py`, `scripts/gaps_report.py`, `scripts/latency_report.py`,
   `scripts/noise_report.py` and `scripts/published_scores.py` computed the later tables. The first was
   committed before any comment-stripped score existed.
+- `scripts/real_traffic_report.py` computed the false alarms on my own sessions, saved in
+  [results/real_traffic/](results/real_traffic/). The sessions and their scores stay on my laptop, so
+  nobody else can rerun it.
 - `scripts/cost_gap.py` computed the cost explanation, saved in
   [cost_gap.csv](results/test/cost_gap.csv).
 - [DATA.md](DATA.md#reproduce) lists the script behind each data number.
@@ -329,8 +395,8 @@ the dataset to a training corpus.
   ([release post](https://www.lesswrong.com/posts/bdBoH23TCTFZkkfqp/releasing-benign-trajectories-for-monitoringbench)),
   CC BY 4.0.
 - Changes made to both datasets are listed in [DATA.md](DATA.md).
-- The author's own coding sessions will be used only to measure false alarms and have not been scored
-  yet. They stay on the author's laptop, and only aggregate counts appear here.
+- The author's own coding sessions were used only to measure false alarms. They stay on the author's
+  laptop, and only aggregate counts appear here.
 
 ## Licence
 
