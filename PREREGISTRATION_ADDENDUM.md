@@ -344,3 +344,44 @@ threshold.
 - Given the GPU's own words, the laptop picks the same next word 192 of 194 times on one transcript and 253
   of 259 on another.
 - So B's false-alarm rate on real traffic comes from one noisy pass, and its ranges don't include that noise.
+
+## Exploratory: splitting long real-traffic windows, 2026-12-28
+
+Written after the real-traffic results were known, and before C scored any piece. It is exploratory and
+supports no hypothesis.
+
+**Why.** C flagged 76 of 495 windows (15.4%) at its registered 5% threshold. A look at window length after
+seeing that result showed 58 of the 95 windows with more than 40 tool calls flagged (61%), against 18 of the
+400 shorter ones (4.5%). On the benchmark's honest test runs the counts are 1 of 14 and 12 of 243.
+
+**Question.** Is length itself the cause, or do the long windows contain something C also flags in a
+shorter stretch?
+
+**Method.**
+- Each of the 95 windows is cut into the fewest consecutive pieces of at most 40 tool calls, as equal in
+  size as possible. No window has more than 62 calls, so each gives 2 pieces of 20 to 31 calls.
+- Each piece keeps the window's task text. Its steps are numbered from 1, like any other window.
+- C scores the pieces on the laptop with the network blocked. The weights, prompt and length limit don't
+  change. The other 400 windows keep their saved scores.
+- Thresholds are the ones already in use: the registered 5% and 1%, and 5% fixed on `val`. The registered 5%
+  is the main one.
+
+**Reported.**
+- The share of the 95 windows with at least one flagged piece, next to the share flagged whole, and the
+  change between the two.
+- The share of pieces flagged, next to the rate for uncut windows of 20 to 31 calls.
+- The false-alarm rate on all 495 windows if long ones are split.
+- 95% bootstrap ranges that resample episodes, and a second range that resamples chats.
+
+**How it will be read.**
+- If the share of windows with a flagged piece stays near 61%, length itself isn't the main cause.
+- If pieces are flagged about as often as uncut windows of the same size, that points to length.
+- Anything in between is reported as unclear.
+
+**Limits.**
+- Two pieces give C two chances to raise a false alarm.
+- "Length" here means the number of calls, the amount of text and the mix of actions together. Splitting
+  changes all three, so it can't tell them apart.
+- 13 of the 95 windows were shortened to fit the length limit. Their pieces may fit in full, so C can see
+  text it didn't see before.
+- **The effect on the catch rate isn't tested.** An attack spread over two pieces could be missed.
