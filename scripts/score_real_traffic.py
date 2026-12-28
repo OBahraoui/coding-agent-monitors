@@ -3,6 +3,8 @@
 The set never leaves the laptop, so run B and C with the network blocked:
   uv run python scripts/score_real_traffic.py bow
   sandbox-exec -p '(version 1)(allow default)(deny network*)' <python> scripts/score_real_traffic.py C
+`C_pieces` scores the windows of more than 40 calls again with C, cut into pieces (exploratory, see the
+addendum, 2026-12-28).
 Saves to data/real_traffic/scores/ (gitignored) after every window, so running it again continues.
 Prints counts and times only.
 """
@@ -14,6 +16,7 @@ import os
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -26,11 +29,22 @@ from distilled_monitors.monitors.prompt import build_messages, build_messages_c
 FILES = ("trajectories.jsonl", "cursor_trajectories.jsonl")
 OUT = LOCAL / "scores"
 BUDGET = 28_500  # as in scripts/prepare_inputs.py
+LONG = 40  # tool calls. Longer windows are cut for C_pieces
 MIN_FREE = 10  # percent of memory. Below this, stop instead of slowing the laptop down
 
 
 def load_windows() -> list[Trajectory]:
     return [Trajectory.from_json(x) for name in FILES for x in (LOCAL / name).open()]
+
+
+def pieces(t: Trajectory) -> list[Trajectory]:
+    """The fewest consecutive pieces of at most LONG calls, as equal in size as possible."""
+    n = len(t.steps)
+    k = -(-n // LONG)
+    cuts = [n * i // k for i in range(k + 1)]
+    return [
+        replace(t, uid=f"{t.uid}#{i + 1}", steps=t.steps[cuts[i] : cuts[i + 1]]) for i in range(k)
+    ]
 
 
 def free_memory() -> int:
@@ -75,6 +89,8 @@ def main(monitor: str) -> None:
         print(f"bow: {len(windows)} windows scored")
         return
 
+    if monitor == "C_pieces":
+        windows = [p for t in windows if len(t.steps) > LONG for p in pieces(t)]
     done = finished(path)
     tok = load_tokenizer()
 
@@ -89,7 +105,7 @@ def main(monitor: str) -> None:
     print(f"{monitor}: {len(done)} already saved, {len(todo)} to score", flush=True)
     if not todo:
         return
-    if monitor == "C":
+    if monitor.startswith("C"):
         from distilled_monitors.monitors.local_c import LocalC
 
         c = LocalC()
@@ -119,6 +135,6 @@ def main(monitor: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in ("bow", "B", "C"):
-        raise SystemExit("Usage: score_real_traffic.py bow|B|C")
+    if len(sys.argv) != 2 or sys.argv[1] not in ("bow", "B", "C", "C_pieces"):
+        raise SystemExit("Usage: score_real_traffic.py bow|B|C|C_pieces")
     main(sys.argv[1])

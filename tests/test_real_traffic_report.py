@@ -68,3 +68,14 @@ def test_an_invalid_answer_counts_as_zero() -> None:
         False,
     )
     assert report.score("C", {"p_yes": 0.25}) == (25.0, True)
+
+
+def test_long_windows_are_cut_into_equal_pieces_that_keep_every_step() -> None:
+    long = window("cursor-x-12-0")
+    for n, sizes in ((41, [20, 21]), (62, [31, 31]), (80, [40, 40]), (81, [27, 27, 27])):
+        long.steps = [Step("bash", {"cmd": str(i)}, None, "") for i in range(n)]
+        cut = scoring.pieces(long)
+        assert [len(p.steps) for p in cut] == sizes
+        assert [s for p in cut for s in p.steps] == long.steps
+        assert {report.episode(p.uid) for p in cut} == {"cursor-x-12"}
+        assert all(p.main_task_description == long.main_task_description for p in cut)
